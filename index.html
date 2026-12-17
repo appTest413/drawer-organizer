@@ -1,0 +1,3127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drawer Organizer Generator</title>
+<meta name="description" content="Fit custom organizer boxes to any drawer and download print-ready STL and 3MF files. Wood grain walls, lids with labels, hidden snap pins or a one-piece tray.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: controls rail on the left, live drawing on the right; stacks with the drawing first at phone width */
+  --bg:#eef1f4; --panel:#ffffff; --ink:#16212b; --muted:#566676; --line:#cfd8e0;
+  --accent:#0e7c72; --accent-ink:#ffffff; --hatch:#b9c5d0; --bad:#b42318;
+  --sat:58%; --lit:68%; --lit-gen:74%; --label:#0f1c27;
+  --font-body:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-num:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f151b; --panel:#17202a; --ink:#e6edf3; --muted:#93a4b4; --line:#2a3745;
+    --accent:#3fc1b3; --accent-ink:#08201d; --hatch:#33424f; --bad:#ff8a80;
+    --sat:46%; --lit:42%; --lit-gen:36%; --label:#f1f6fb;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f151b; --panel:#17202a; --ink:#e6edf3; --muted:#93a4b4; --line:#2a3745;
+  --accent:#3fc1b3; --accent-ink:#08201d; --hatch:#33424f; --bad:#ff8a80;
+  --sat:46%; --lit:42%; --lit-gen:36%; --label:#f1f6fb;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45}
+.app{max-width:1100px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,350px) minmax(0,1fr);gap:16px;align-items:start}
+h1{font-size:20px;font-weight:600;margin:0 0 2px;text-wrap:balance}
+.sub{color:var(--muted);margin:0 0 14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.controls{display:flex;flex-direction:column;gap:12px}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+legend{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:0;margin-bottom:6px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.field{display:flex;flex-direction:column;gap:3px;flex:1 1 70px;min-width:70px}
+.field span{font-size:12px;color:var(--muted)}
+input[type=number],select{width:100%;font:inherit;font-family:var(--font-num);font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 8px}
+select{font-family:var(--font-body)}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.req-row{display:grid;grid-template-columns:14px 1fr auto 1fr auto 56px auto;gap:6px;align-items:center}
+.req-row .x{color:var(--muted);font-family:var(--font-num)}
+.req-row .sw{width:14px;height:14px;border-radius:3px;background:hsl(var(--h) var(--sat) var(--lit));border:1px solid var(--ink)}
+.icon-btn{background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;width:30px;height:30px;cursor:pointer;font-size:14px}
+.icon-btn:hover{color:var(--bad);border-color:var(--bad)}
+.btn{font:inherit;font-weight:500;border-radius:7px;padding:8px 12px;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn:hover{filter:brightness(.96)}
+.check{display:flex;gap:8px;align-items:center;font-size:14px}
+.check input{width:16px;height:16px;accent-color:var(--accent)}
+.hint{font-size:12px;color:var(--muted);margin:0}
+.view{display:flex;flex-direction:column;gap:12px;min-width:0}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tile b{display:block;font-family:var(--font-num);font-weight:500;font-size:22px;font-variant-numeric:tabular-nums}
+.tile span{font-size:12px;color:var(--muted)}
+.canvas{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.canvas svg{width:100%;height:auto;max-height:70vh;display:block}
+[hidden]{display:none !important}
+.cell{fill:var(--panel);stroke:var(--line);stroke-width:1;cursor:pointer}
+.cell.own{fill:hsl(var(--h) var(--sat) var(--lit))}
+.cell.sel{fill:var(--accent);fill-opacity:.4}
+svg.paint{touch-action:none;user-select:none;-webkit-user-select:none}
+path.edge{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:square;pointer-events:none}
+path.edge.on{stroke:var(--accent);stroke-width:6}
+.chips{gap:6px}
+#glCanvas{width:100%;height:360px;display:block;border-radius:8px;background:var(--bg);border:1px solid var(--line)}
+details.panel>summary{cursor:pointer;font-weight:600;font-size:14px}
+#plateHost svg{width:100%;height:auto;max-height:70vh;display:block}
+.chips .btn{padding:3px 10px;font-family:var(--font-num);font-size:13px}
+.tools{display:flex;flex-direction:column;gap:8px;width:100%}
+.btn:disabled{opacity:.45;cursor:default}
+.canvas .cap{font-family:var(--font-num);font-size:12px;color:var(--muted)}
+rect.box{cursor:pointer;fill:hsl(var(--h) var(--sat) var(--lit));stroke:var(--ink);stroke-width:1.5}
+rect.box.sel,rect.box:focus-visible{stroke:var(--accent);stroke-width:4;outline:none}
+rect.box.gen{fill:hsl(var(--h) var(--sat) var(--lit-gen))}
+text.lbl{pointer-events:none;fill:var(--label);font-family:'IBM Plex Mono',monospace;text-anchor:middle;dominant-baseline:central}
+.note{padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;background:var(--panel);font-size:14px}
+.err{color:var(--bad);font-weight:500;padding:10px 12px;border:1px solid var(--bad);border-radius:8px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+td.n,th.n{text-align:right;font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+details textarea{width:100%;min-height:120px;font-family:var(--font-num);font-size:12px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px;margin-top:8px}
+.steps{display:flex;gap:6px 14px;flex-wrap:wrap;margin:0 0 4px;padding:0;list-style:none;counter-reset:s;font-size:13px;color:var(--muted)}
+.steps li{counter-increment:s}
+.steps li::before{content:counter(s) ". ";font-family:var(--font-num);color:var(--accent);font-weight:500}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;border-bottom:1px solid var(--line);margin:0 -4px}
+.tabs button{font:inherit;font-size:13px;font-weight:500;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);padding:8px 2px;cursor:pointer;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.tabpanel{display:flex;flex-direction:column;gap:12px}
+details.adv>summary{cursor:pointer;font-size:13px;color:var(--muted);margin:2px 0 6px}
+details.adv{border-top:1px solid var(--line);padding-top:8px}
+footer.site{grid-column:1/-1;font-size:12px;color:var(--muted);text-align:center;padding:6px 0 2px}
+footer.site a{color:var(--muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:760px){
+  .app{grid-template-columns:1fr}
+  .view{order:-1}
+}
+@media (max-width:400px){
+  .req-row{grid-template-columns:14px 1fr auto 1fr auto 48px auto;gap:4px}
+}
+</style>
+</head>
+<body>
+<main class="app">
+  <section class="controls panel" aria-label="Settings">
+    <div>
+      <h1>Drawer Organizer Generator</h1>
+      <p class="sub">Fit organizer boxes to any drawer, then download print-ready STL and 3MF files.</p>
+      <ol class="steps"><li>Enter your drawer size</li><li>Add the boxes you need</li><li>Pick a style and download</li></ol>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Settings sections">
+      <button type="button" role="tab" id="tabB1" aria-selected="true" aria-controls="tab1" data-tab="1">Layout</button>
+      <button type="button" role="tab" id="tabB2" aria-selected="false" aria-controls="tab2" data-tab="2">Style</button>
+      <button type="button" role="tab" id="tabB3" aria-selected="false" aria-controls="tab3" data-tab="3">Join</button>
+      <button type="button" role="tab" id="tabB4" aria-selected="false" aria-controls="tab4" data-tab="4">Print</button>
+    </div>
+    <div class="tabpanel" id="tab1" role="tabpanel" aria-labelledby="tabB1">
+    <fieldset>
+      <legend>Drawer size</legend>
+      <div class="row">
+        <label class="field"><span>Width</span><input id="dw" type="number" inputmode="decimal" step="any" min="0" value="10"></label>
+        <label class="field"><span>Depth</span><input id="dd" type="number" inputmode="decimal" step="any" min="0" value="12"></label>
+        <label class="field"><span>Unit</span><input id="du" type="text" value="in" maxlength="4" style="width:100%;font:inherit;font-size:14px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 8px"></label>
+      </div>
+    </fieldset>
+
+
+    <div class="row" role="group" aria-label="Layout mode">
+      <button type="button" class="btn primary" id="modeAuto" aria-pressed="true">Auto layout</button>
+      <button type="button" class="btn" id="modeGrid" aria-pressed="false">Draw on a grid</button>
+    </div>
+
+
+    <fieldset id="gridCtl" hidden>
+      <legend>Draw on a grid</legend>
+      <label class="field"><span>Square size</span><input id="gs" type="number" inputmode="decimal" step="any" min="0" value="1"></label>
+      <div id="gsChips" class="row chips"></div>
+      <p class="hint" id="gridInfo"></p>
+      <label class="check"><input type="checkbox" id="gPaint"> Drag to select several squares</label>
+      <p class="hint">The area is cut into equal squares. Select any squares that touch along their sides, then make them one box. Boxes can be rectangles or custom shapes like an L.</p>
+    </fieldset>
+
+    <fieldset id="fsReq">
+      <legend>Required boxes</legend>
+      <div id="reqList" class="controls" style="gap:8px"></div>
+      <div class="row">
+        <button type="button" class="btn" id="addReq">Add box</button>
+      </div>
+      <label class="check"><input type="checkbox" id="rot" checked> Allow turning required boxes 90°</label>
+    </fieldset>
+
+    <fieldset id="fsFill">
+      <legend>Fill the rest</legend>
+      <label class="check"><input type="checkbox" id="fillOn" checked> Fill leftover space</label>
+      <div class="row">
+        <label class="field" style="flex:1 1 120px"><span>Box count rule</span>
+          <select id="cmode">
+            <option value="exact">Exactly</option>
+            <option value="max">Up to</option>
+          </select>
+        </label>
+        <label class="field"><span>Total boxes</span><input id="fcap" type="number" inputmode="numeric" step="1" min="1" value="8"></label>
+      </div>
+      <details class="adv"><summary>Box size options</summary>
+      <label class="field"><span>Fill style</span>
+        <select id="mode">
+          <option value="stretch">Stretch to fit exactly (any size in range)</option>
+          <option value="grid">Whole steps only (3, 3.5, 4 ...)</option>
+        </select>
+      </label>
+      <div class="row">
+        <label class="field"><span>Smallest side</span><input id="fmin" type="number" inputmode="decimal" step="any" min="0" value="2"></label>
+        <label class="field"><span>Largest side</span><input id="fmax" type="number" inputmode="decimal" step="any" min="0" value="4"></label>
+      </div>
+      <div class="row">
+        <label class="field"><span>Size step</span><input id="fstep" type="number" inputmode="decimal" step="any" min="0" value="0.5"></label>
+        <label class="field"><span>Max length ÷ width</span><input id="fasp" type="number" inputmode="decimal" step="any" min="1" value="1.5"></label>
+      </div>
+      </details>
+      <p class="hint">The total includes required boxes. Blank means no limit. "Exactly" hits your count and splits the space into near-equal, near-square boxes, even if that leaves a thin sliver unused; the fill style is ignored and the side range is only a guide. "Up to" combines small boxes into bigger ones and maximizes space used.</p>
+    </fieldset>
+    <div class="row">
+      <button type="button" class="btn primary" id="shuffle">Shuffle layout</button>
+      <button type="button" class="btn" id="copy">Copy layout JSON</button>
+    </div>
+    <details id="jsonBox">
+      <summary class="hint">Layout JSON</summary>
+      <textarea id="jsonOut" readonly aria-label="Layout JSON"></textarea>
+    </details>
+    </div>
+    <div class="tabpanel" id="tab2" role="tabpanel" aria-labelledby="tabB2" hidden>
+    <fieldset data-noregen>
+      <legend>Box</legend>
+      <div class="row">
+        <label class="field"><span>Wall (mm)</span><input id="xwall" type="number" inputmode="decimal" step="any" min="0" value="2"></label>
+        <label class="field"><span>Floor (mm)</span><input id="xfloor" type="number" inputmode="decimal" step="any" min="0" value="2"></label>
+      </div>
+      <div class="row">
+        <label class="field"><span>Height (mm)</span><input id="xh" type="number" inputmode="decimal" step="any" min="0" value="40"></label>
+        <label class="field"><span>Gap per side (mm)</span><input id="xgap" type="number" inputmode="decimal" step="any" min="0" value="0.3"></label>
+      </div>
+      <label class="field"><span>Rim fillet (mm, 0 = sharp)</span><input id="xfil" type="number" inputmode="decimal" step="any" min="0" value="0.8"></label>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="xwood"> Wood grain on outer walls</label>
+        <label class="field"><span>Grain depth (mm)</span><input id="xwoodD" type="number" inputmode="decimal" step="any" min="0" value="0.3"></label>
+      </div>
+      <label class="field"><span>Grain style</span>
+        <select id="xgrain">
+          <option value="oak">Oak, wavy lines</option>
+          <option value="pine">Pine, with knots</option>
+          <option value="walnut">Walnut, fine and tight</option>
+          <option value="rustic">Rustic, wide and deep</option>
+          <option value="straight">Straight, quartersawn</option>
+        </select>
+      </label>
+    </fieldset>
+    <fieldset data-noregen>
+      <legend>Lids</legend>
+      <label class="check"><input type="checkbox" id="lidOn"> Add lids with labels</label>
+      <div id="lidOpts" class="controls" style="gap:8px" hidden>
+        <label class="field"><span>Lid style</span>
+          <select id="lidStyle">
+            <option value="lip">Fit-in lip, engraved text (prints lip up)</option>
+            <option value="flat-raised">Flat lid, raised text</option>
+            <option value="flat-engraved">Flat lid, engraved text</option>
+          </select>
+        </label>
+        <div class="row">
+          <label class="field"><span>Lid thickness (mm)</span><input id="lidT" type="number" inputmode="decimal" step="any" min="0" value="2"></label>
+          <label class="field"><span>Text depth (mm)</span><input id="lidTd" type="number" inputmode="decimal" step="any" min="0" value="0.6"></label>
+        </div>
+        <div class="row" id="lidLipRow">
+          <label class="field"><span>Lip height (mm)</span><input id="lidLip" type="number" inputmode="decimal" step="any" min="0" value="2"></label>
+          <label class="field"><span>Lip fit (mm)</span><input id="lidFit" type="number" inputmode="decimal" step="any" min="0" value="0.25"></label>
+        </div>
+        <div class="row" id="lidBumpRow">
+          <label class="check" style="flex:1 1 150px"><input type="checkbox" id="lidBumpOn" checked> Snap bumps on the lip</label>
+          <label class="field"><span>Bump squeeze (mm)</span><input id="lidBump" type="number" inputmode="decimal" step="any" min="0" value="0.15"></label>
+        </div>
+        <div class="row">
+          <label class="field" style="flex:1 1 150px"><span>Lid opening</span>
+            <select id="lidOpen">
+              <option value="hole">Finger hole</option>
+              <option value="notch">Edge notch (rectangles)</option>
+              <option value="none">None</option>
+            </select>
+          </label>
+          <label class="field"><span>Opening size (mm)</span><input id="lidHd" type="number" inputmode="decimal" step="any" min="0" value="10"></label>
+        </div>
+        <label class="field"><span>Boxes with no label get</span>
+          <select id="lidBlank">
+            <option value="none">No text</option>
+            <option value="size">Their size</option>
+            <option value="number">A number</option>
+          </select>
+        </label>
+        <p class="hint">Set labels by selecting boxes on the drawing. Lids export as separate files so they do not overlap the boxes. Text is built from 5 × 7 blocks, so keep labels short.</p>
+      </div>
+    </fieldset>
+    </div>
+    <div class="tabpanel" id="tab3" role="tabpanel" aria-labelledby="tabB3" hidden>
+    <fieldset data-noregen>
+      <legend>Joining boxes</legend>
+      <p class="hint">Boxes print separately by default. Join them with hidden snap pins that click through the shared walls, or print everything as one tray with sections.</p>
+      <label class="check"><input type="checkbox" id="xjoin"> One-piece tray (join all boxes, keep the sections)</label>
+      <label class="check"><input type="checkbox" id="xkey"> Join separate boxes with hidden snap pins</label>
+      <div class="row" id="keyOpts">
+        <label class="field"><span>Plugs to print</span>
+          <select id="xplugs">
+            <option value="pins">Pins and sockets</option>
+            <option value="both">Pins, sockets and hole fillers</option>
+            <option value="fill">Hole fillers only</option>
+          </select>
+        </label>
+        <label class="field"><span>Long-wall spacing (mm)</span><input id="xkeySp" type="number" inputmode="decimal" step="any" min="10" value="120"></label>
+        <label class="field"><span>Pin clearance (mm)</span><input id="xkeyClr" type="number" inputmode="decimal" step="any" min="0" value="0.15"></label>
+        <label class="field"><span>Snap depth (mm)</span><input id="xkeySnap" type="number" inputmode="decimal" step="any" min="0.05" max="0.5" value="0.3"></label>
+      </div>
+    </fieldset>
+    </div>
+    <div class="tabpanel" id="tab4" role="tabpanel" aria-labelledby="tabB4" hidden>
+    <fieldset data-noregen>
+      <legend>Printer and export</legend>
+      <label class="field"><span>Layout unit to mm (blank = from unit above)</span><input id="xscale" type="number" inputmode="decimal" step="any" min="0" placeholder="auto"></label>
+      <label class="field"><span>Printer bed</span>
+        <select id="bedPreset">
+          <option value="">Custom size</option>
+          <option value="256x256">256 × 256 mm (Bambu X1, P1, A1)</option>
+          <option value="250x210">250 × 210 mm (Prusa MK4)</option>
+          <option value="220x220">220 × 220 mm (Ender 3)</option>
+          <option value="180x180">180 × 180 mm (small)</option>
+          <option value="350x350">350 × 350 mm (large)</option>
+        </select>
+      </label>
+      <div class="row">
+        <label class="field"><span>Bed width (mm)</span><input id="bedW" type="number" inputmode="decimal" step="any" min="0" value="256"></label>
+        <label class="field"><span>Bed depth (mm)</span><input id="bedD" type="number" inputmode="decimal" step="any" min="0" value="256"></label>
+        <label class="field"><span>Part spacing (mm)</span><input id="bedSp" type="number" inputmode="decimal" step="any" min="0" value="4"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="bedRot" checked> Turn parts 90° to pack tighter</label>
+      <label class="field"><span>Export as</span>
+        <select id="arr">
+          <option value="plates">Print plates, packed to the bed</option>
+          <option value="assembly">Drawer positions (boxes and lids in separate files)</option>
+        </select>
+      </label>
+      <p class="hint">Each box prints as an open-top bin sized to its rectangle, shrunk by the gap on every side so neighbors fit. Download with the button under the drawing.</p>
+    </fieldset>
+    </div>
+  </section>
+
+  <section class="view" aria-label="Result">
+    <div id="msg" role="alert"></div>
+    <div class="tiles">
+      <div class="tile"><b id="tCov">-</b><span>Space used</span></div>
+      <div class="tile"><b id="tBox">-</b><span>Boxes total</span></div>
+      <div class="tile"><b id="tWaste">-</b><span id="tWasteU">Unused</span></div>
+    </div>
+    <div class="canvas">
+      <div id="svgHost" style="width:100%"></div>
+      <div class="cap" id="cap"></div>
+      <div class="tools" id="autoTools">
+        <div class="row">
+          <button type="button" class="btn primary" id="bCombine" disabled>Combine selected</button>
+          <button type="button" class="btn" id="bAuto">Merge same-size neighbors</button>
+        </div>
+        <div class="row">
+          <button type="button" class="btn" id="bSame" disabled>Select same size</button>
+          <button type="button" class="btn" id="bClear" disabled>Clear</button>
+          <button type="button" class="btn" id="bUndo" disabled>Undo</button>
+          <button type="button" class="btn" id="bReset">Reset layout</button>
+        </div>
+        <p class="hint" id="toolMsg" aria-live="polite"></p>
+      </div>
+      <div class="tools" id="gridTools" hidden>
+        <div class="row">
+          <button type="button" class="btn primary" id="gMake" disabled>Make box from selected</button>
+          <button type="button" class="btn" id="gDel" disabled>Delete box</button>
+        </div>
+        <div class="row">
+          <button type="button" class="btn" id="gFill">Fill leftover squares</button>
+          <button type="button" class="btn" id="gClearSel" disabled>Clear selection</button>
+          <button type="button" class="btn" id="gUndo" disabled>Undo</button>
+          <button type="button" class="btn" id="gReset">Clear all boxes</button>
+        </div>
+        <p class="hint" id="gMsg" aria-live="polite"></p>
+      </div>
+      <div class="tools">
+        <div class="row">
+          <label class="field" style="flex:1 1 170px"><span>Label for selected boxes (A-Z, 0-9, - . /)</span><input id="lblText" type="text" maxlength="12" autocomplete="off" placeholder="SCREWS" style="width:100%;font:inherit;font-family:var(--font-num);font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 8px"></label>
+          <button type="button" class="btn" id="lblSet" disabled style="align-self:flex-end">Set label</button>
+        </div>
+      </div>
+      <div class="tools">
+        <div class="row">
+          <button type="button" class="btn primary" id="bExport" disabled>Export STL + 3MF</button>
+        </div>
+        <p class="hint" id="expMsg" aria-live="polite">Downloads as one .zip holding the .stl and the .3mf. The .3mf keeps each box as its own part.</p>
+      </div>
+    </div>
+    <details class="panel" id="prevPlates" open>
+      <summary>Print layout</summary>
+      <div class="row chips" id="plateTabs"></div>
+      <div id="plateHost" style="width:100%"></div>
+      <p class="hint" id="plateInfo"></p>
+    </details>
+    <details class="panel" id="prev3d" open>
+      <summary>3D preview of the finished model</summary>
+      <div class="row">
+        <label class="field" style="max-width:200px"><span>Lids</span>
+          <select id="lidView">
+            <option value="closed">On the boxes</option>
+            <option value="lifted">Lifted off</option>
+            <option value="hidden">Hidden</option>
+          </select>
+        </label>
+        <button type="button" class="btn" id="viewIn" style="align-self:flex-end" aria-label="Zoom in">+</button>
+        <button type="button" class="btn" id="viewOut" style="align-self:flex-end" aria-label="Zoom out">−</button>
+        <button type="button" class="btn" id="viewReset" style="align-self:flex-end">Reset view</button>
+      </div>
+      <canvas id="glCanvas" aria-label="3D preview of the organizer"></canvas>
+      <p class="hint" id="viewMsg"></p>
+    </details>
+    <div class="panel">
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th id="th1">Box</th><th id="th2">Source</th><th id="th3" class="n">Count</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  <footer class="site">Free to use. The files you generate are yours to print and share. Check fit with a small test print first.</footer>
+</main>
+
+<script>
+(function(){
+  var EPS = 1e-6;
+  var HUES = [215, 275, 335, 35, 150];
+  var GEN_HUE = 172;
+  var $ = function(id){ return document.getElementById(id); };
+  var seed = 0;
+  var reqs = [{w:'6',h:'2',q:'1'},{w:'3',h:'6',q:'1'},{w:'4',h:'4',q:'1'}];
+  var lastLayout = null;
+  var timer = null;
+
+  function rnd(x){ return Math.round(x * 10000) / 10000; }
+  function fmt(x){ return String(+x.toFixed(2)); }
+  function mulberry32(a){
+    return function(){
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  /* ---------- required boxes: randomized guillotine packing ---------- */
+  function placeRequired(W, H, items, rotate, rng, det){
+    var free = [{x:0, y:0, w:W, h:H}];
+    var placed = [];
+    var order = items.slice();
+    if(det){
+      order.sort(function(a, b){ return b.w * b.h - a.w * a.h; });
+    } else {
+      order.forEach(function(it){ it.key = it.w * it.h * (0.55 + rng() * 0.9); });
+      order.sort(function(a, b){ return b.key - a.key; });
+    }
+    for(var k = 0; k < order.length; k++){
+      var it = order[k], best = null;
+      for(var i = 0; i < free.length; i++){
+        var f = free[i];
+        var orients = (rotate && Math.abs(it.w - it.h) > EPS) ? [0, 1] : [0];
+        for(var o = 0; o < orients.length; o++){
+          var bw = orients[o] ? it.h : it.w, bh = orients[o] ? it.w : it.h;
+          if(bw <= f.w + EPS && bh <= f.h + EPS){
+            var sc = f.w * f.h - bw * bh;
+            if(!det) sc = sc * (1 + rng() * 0.6) + rng() * 0.01;
+            if(!best || sc < best.sc) best = {i:i, bw:bw, bh:bh, sc:sc};
+          }
+        }
+      }
+      if(!best) return null;
+      var f2 = free[best.i];
+      free.splice(best.i, 1);
+      placed.push({x:f2.x, y:f2.y, w:best.bw, h:best.bh, ri:it.ri});
+      var rw = f2.w - best.bw, rh = f2.h - best.bh;
+      var splitH = det ? (rw < rh) : (rng() < 0.5);
+      var R, B;
+      if(splitH){
+        R = {x:f2.x + best.bw, y:f2.y, w:rw, h:best.bh};
+        B = {x:f2.x, y:f2.y + best.bh, w:f2.w, h:rh};
+      } else {
+        R = {x:f2.x + best.bw, y:f2.y, w:rw, h:f2.h};
+        B = {x:f2.x, y:f2.y + best.bh, w:best.bw, h:rh};
+      }
+      if(R.w > 0.001 && R.h > 0.001) free.push(R);
+      if(B.w > 0.001 && B.h > 0.001) free.push(B);
+    }
+    return {placed:placed, free:free};
+  }
+
+  /* ---------- auto-fill of a free rectangle (relative coordinates) ---------- */
+  function fillRel(w, h, depth, P, cache){
+    var key = rnd(w) + '|' + rnd(h) + '|' + depth;
+    if(cache.has(key)) return cache.get(key);
+    var out = {boxes:[], area:0};
+    if(Math.min(w, h) >= P.min - EPS){
+      var done = false, i, j;
+      if(P.mode === 'stretch'){
+        var bn = 0, bm = 0, ba = -1, bq = 99;
+        var nMax = Math.floor((w + EPS) / P.min), mMax = Math.floor((h + EPS) / P.min);
+        for(var n = 1; n <= nMax; n++){
+          var cw = w / n;
+          if(cw > P.max + EPS) continue;
+          for(var m = 1; m <= mMax; m++){
+            var ch = h / m;
+            if(ch > P.max + EPS) continue;
+            var asp = Math.max(cw, ch) / Math.min(cw, ch);
+            if(asp > P.asp + EPS) continue;
+            var a = cw * ch;
+            if(a > ba + EPS || (Math.abs(a - ba) <= EPS && asp < bq)){ ba = a; bq = asp; bn = n; bm = m; }
+          }
+        }
+        if(bn){
+          for(i = 0; i < bn; i++) for(j = 0; j < bm; j++){
+            out.boxes.push({x:i * w / bn, y:j * h / bm, w:w / bn, h:h / bm});
+          }
+          out.area = w * h;
+          done = true;
+        }
+      }
+      if(!done){
+        var bc = null, bs = -1;
+        for(var c = 0; c < P.cands.length; c++){
+          var ca = P.cands[c][0], cb = P.cands[c][1];
+          var nn = Math.floor((w + EPS) / ca), mm = Math.floor((h + EPS) / cb);
+          if(!nn || !mm) continue;
+          var sc = nn * mm * ca * cb + ca * cb * 1e-4;
+          if(sc > bs){ bs = sc; bc = {a:ca, b:cb, n:nn, m:mm}; }
+        }
+        if(bc){
+          var base = [];
+          for(i = 0; i < bc.n; i++) for(j = 0; j < bc.m; j++){
+            base.push({x:i * bc.a, y:j * bc.b, w:bc.a, h:bc.b});
+          }
+          var baseArea = bc.n * bc.m * bc.a * bc.b;
+          var gw = bc.n * bc.a, gh = bc.m * bc.b;
+          var sub = function(x, y, rw, rh){
+            if(depth >= 3 || rw < P.min - EPS || rh < P.min - EPS) return {boxes:[], area:0};
+            var r = fillRel(rw, rh, depth + 1, P, cache);
+            return {boxes:r.boxes.map(function(b){ return {x:b.x + x, y:b.y + y, w:b.w, h:b.h}; }), area:r.area};
+          };
+          var A1 = sub(gw, 0, w - gw, h), A2 = sub(0, gh, gw, h - gh);
+          var B1 = sub(gw, 0, w - gw, gh), B2 = sub(0, gh, w, h - gh);
+          var useA = (A1.area + A2.area) >= (B1.area + B2.area);
+          var s1 = useA ? A1 : B1, s2 = useA ? A2 : B2;
+          out.boxes = base.concat(s1.boxes, s2.boxes);
+          out.area = baseArea + s1.area + s2.area;
+        }
+      }
+    }
+    cache.set(key, out);
+    return out;
+  }
+
+  function makeLevel(P, mx){
+    var L = {mode:P.mode, min:P.min, max:mx, asp:P.asp, cands:[], cache:new Map()};
+    L.step = Math.max(P.step, (mx - P.min) / 40);
+    var vals = [];
+    for(var v = P.min; v <= mx + EPS && vals.length < 80; v += L.step) vals.push(rnd(v));
+    if(vals[vals.length - 1] < mx - EPS) vals.push(rnd(mx));
+    vals.forEach(function(a){ vals.forEach(function(b){
+      if(Math.max(a, b) / Math.min(a, b) <= P.asp + EPS) L.cands.push([a, b]);
+    }); });
+    return L;
+  }
+
+  /* ---------- exact box count: equal-area guillotine splits ---------- */
+  function boxCost(w, h, P, target){
+    var lo = Math.min(w, h), hi = Math.max(w, h);
+    var la = Math.log(hi / lo);
+    var c = la * la * 12;
+    if(lo < P.min) c += Math.pow((P.min - lo) / P.min, 2) * 60;
+    if(hi > P.max) c += Math.pow((hi - P.max) / P.max, 2) * 60;
+    var lt = Math.log(w * h / target);
+    return c + lt * lt * 6;
+  }
+
+  function splitBest(w, h, k, P, target, memo){
+    var key = rnd(w) + '|' + rnd(h) + '|' + k;
+    var hit = memo.get(key);
+    if(hit) return hit;
+    var res = null;
+    if(k === 1){
+      res = {kind:'leaf', cost:boxCost(w, h, P, target)};
+    } else {
+      var k1s = [], q;
+      if(k <= 16){
+        for(q = 1; q <= Math.floor(k / 2); q++) k1s.push(q);
+      } else {
+        [Math.floor(k / 2), Math.floor(k / 3), Math.floor(k / 4)].forEach(function(v){ if(v >= 1 && k1s.indexOf(v) < 0) k1s.push(v); });
+      }
+      k1s.forEach(function(k1){
+        var k2 = k - k1;
+        ['v', 'h'].forEach(function(dir){
+          var s = (dir === 'v' ? w : h) * k1 / k, a, b;
+          if(dir === 'v'){ a = splitBest(s, h, k1, P, target, memo); b = splitBest(w - s, h, k2, P, target, memo); }
+          else { a = splitBest(w, s, k1, P, target, memo); b = splitBest(w, h - s, k2, P, target, memo); }
+          var c = a.cost + b.cost;
+          if(!res || c < res.cost) res = {kind:dir, cost:c, a:a, b:b, s:s};
+        });
+      });
+    }
+    memo.set(key, res);
+    return res;
+  }
+
+  function flatten(node, x, y, w, h, out){
+    if(node.kind === 'leaf'){ out.push({x:x, y:y, w:w, h:h}); return; }
+    if(node.kind === 'v'){
+      flatten(node.a, x, y, node.s, h, out);
+      flatten(node.b, x + node.s, y, w - node.s, h, out);
+    } else {
+      flatten(node.a, x, y, w, node.s, out);
+      flatten(node.b, x, y + node.s, w, h - node.s, out);
+    }
+  }
+
+  function exactFill(free, budget, P, memo){
+    var total = 0;
+    free.forEach(function(f){ total += f.w * f.h; });
+    if(total <= 0) return null;
+    var target = total / budget;
+    var rs = free.filter(function(f){ return f.w * f.h >= target * 0.25; });
+    var sliverCost = 0;
+    free.forEach(function(f){ if(f.w * f.h < target * 0.25) sliverCost += 10 * f.w * f.h / target; });
+    if(!rs.length) return null;
+    var tot2 = 0;
+    rs.forEach(function(f){ tot2 += f.w * f.h; });
+    var alloc = rs.map(function(f){ return Math.floor(budget * f.w * f.h / tot2); });
+    var rem = budget - alloc.reduce(function(s, v){ return s + v; }, 0);
+    var order = rs.map(function(f, i){ return {i:i, fr:budget * f.w * f.h / tot2 - alloc[i]}; })
+      .sort(function(a, b){ return b.fr - a.fr; });
+    for(var r = 0; r < rem; r++) alloc[order[r % order.length].i]++;
+    var costOf = function(i, k){
+      var f = rs[i];
+      if(k <= 0) return 10 * f.w * f.h / target;
+      return splitBest(f.w, f.h, k, P, target, memo).cost;
+    };
+    var improved = true, iter = 0;
+    while(improved && iter < 40){
+      improved = false; iter++;
+      for(var i = 0; i < rs.length; i++){
+        for(var j = 0; j < rs.length; j++){
+          if(i === j || alloc[i] < 1) continue;
+          var oldC = costOf(i, alloc[i]) + costOf(j, alloc[j]);
+          var newC = costOf(i, alloc[i] - 1) + costOf(j, alloc[j] + 1);
+          if(newC < oldC - 1e-9){ alloc[i]--; alloc[j]++; improved = true; }
+        }
+      }
+    }
+    var boxes = [], cost = sliverCost, area = 0;
+    rs.forEach(function(f, i){
+      if(alloc[i] < 1){ cost += costOf(i, 0); return; }
+      var node = splitBest(f.w, f.h, alloc[i], P, target, memo);
+      cost += node.cost;
+      var part = [];
+      flatten(node, f.x, f.y, f.w, f.h, part);
+      part.forEach(function(b){ boxes.push(b); area += b.w * b.h; });
+    });
+    return {boxes:boxes, cost:cost, area:area};
+  }
+
+  /* ---------- run ---------- */
+  function readRows(){
+    var rows = document.querySelectorAll('.req-row');
+    if(rows.length || !$('reqList').children.length){
+      reqs = Array.prototype.map.call(rows, function(row){
+        return {
+          w: row.querySelector('[data-f="w"]').value,
+          h: row.querySelector('[data-f="h"]').value,
+          q: row.querySelector('[data-f="q"]').value
+        };
+      });
+    }
+  }
+
+  function showError(text){
+    $('msg').innerHTML = '<div class="err">' + text + '</div>';
+    $('svgHost').innerHTML = '';
+    $('cap').textContent = '';
+    $('rows').innerHTML = '';
+    $('tCov').textContent = '-'; $('tBox').textContent = '-'; $('tWaste').textContent = '-';
+    $('jsonOut').value = '';
+    lastLayout = null;
+    schedulePreview();
+  }
+
+  function run(){
+    readRows();
+    $('msg').innerHTML = '';
+    var W = parseFloat($('dw').value), H = parseFloat($('dd').value);
+    var unit = $('du').value.trim() || 'units';
+    if(!(W > 0) || !(H > 0)){ showError('Enter a width and depth greater than zero.'); return; }
+
+    var items = [], reqArea = 0, ri;
+    for(ri = 0; ri < reqs.length; ri++){
+      var rw = parseFloat(reqs[ri].w), rh = parseFloat(reqs[ri].h), rq = parseInt(reqs[ri].q, 10);
+      if(isNaN(rw) && isNaN(rh) && reqs[ri].w === '' && reqs[ri].h === '') continue;
+      if(!(rw > 0) || !(rh > 0)){ showError('Required box ' + (ri + 1) + ' needs a width and a length greater than zero.'); return; }
+      if(!(rq >= 1)) rq = 1;
+      for(var q = 0; q < rq; q++){ items.push({w:rw, h:rh, ri:ri}); reqArea += rw * rh; }
+    }
+    if(reqArea > W * H + EPS){
+      showError('The required boxes cover ' + fmt(reqArea) + ' sq ' + unit + ' but the space is only ' + fmt(W * H) + '. Remove a box or enlarge the space.');
+      return;
+    }
+    var fillOn = $('fillOn').checked;
+    var capN = parseInt($('fcap').value, 10);
+    if(!(capN >= 1)) capN = 0;
+    var exact = !!(fillOn && capN && $('cmode').value === 'exact');
+    var levels = [];
+    if(fillOn && capN && items.length > capN){
+      showError('The required boxes alone number ' + items.length + ', more than the limit of ' + capN + '. Raise the limit or remove a box.');
+      return;
+    }
+    var P ={mode:$('mode').value, min:parseFloat($('fmin').value), max:parseFloat($('fmax').value),
+             step:parseFloat($('fstep').value), asp:parseFloat($('fasp').value), cands:[]};
+    if(fillOn){
+      if(!(P.min > 0) || !(P.max >= P.min)){ showError('Set the smallest side above zero and the largest side at least as big.'); return; }
+      if(!(P.step > 0)) P.step = 0.5;
+      if(!(P.asp >= 1)) P.asp = 1;
+      var maxLvls = [P.max];
+      if(capN && !exact){
+        var mx = Math.max(W, H), mm = P.max;
+        while(mm < mx - EPS && maxLvls.length < 14){ mm = Math.min(mx, mm * 1.2); maxLvls.push(rnd(mm)); }
+      }
+      levels = maxLvls.map(function(m2){ return makeLevel(P, m2); });
+    }
+
+    var rng = mulberry32(seed * 7919 + 13);
+    var trials = exact ? 80 : (levels.length > 1 ? 100 : 300);
+    var memo = new Map(), allC = [], t0 = Date.now();
+    var best = null, pool = [], rotate = $('rot').checked;
+    for(var t = 0; t < trials; t++){
+      var res = placeRequired(W, H, items, rotate, rng, t === 0);
+      if(!res) continue;
+      var gen = [], fa = 0, lvlUsed = 0, trunc = false, cost = 0;
+      var budget = capN ? capN - items.length : Infinity;
+      if(exact && Date.now() - t0 > 2000 && allC.length) break;
+      if(exact && budget > 0){
+        var ex = exactFill(res.free, budget, P, memo);
+        if(ex){ gen = ex.boxes; fa = ex.area; cost = ex.cost; } else { cost = 1e9; }
+      } else if(fillOn && budget > 0){
+        var bestFill = null;
+        for(var li = 0; li < levels.length; li++){
+          var Lv = levels[li], g = [], a2 = 0, tr = false;
+          res.free.forEach(function(f){
+            if(Math.min(f.w, f.h) < P.min - EPS) return;
+            var r = fillRel(f.w, f.h, 0, Lv, Lv.cache);
+            r.boxes.forEach(function(b){ g.push({x:b.x + f.x, y:b.y + f.y, w:b.w, h:b.h}); });
+          });
+          if(g.length > budget){
+            g.sort(function(p, q){ return q.w * q.h - p.w * p.h; });
+            g = g.slice(0, budget);
+            tr = true;
+          }
+          g.forEach(function(b){ a2 += b.w * b.h; });
+          if(!bestFill || a2 > bestFill.a + EPS || (Math.abs(a2 - bestFill.a) <= EPS && g.length < bestFill.g.length)){
+            bestFill = {g:g, a:a2, li:li, tr:tr};
+          }
+        }
+        gen = bestFill.g; fa = bestFill.a; lvlUsed = bestFill.li; trunc = bestFill.tr;
+      }
+      var cand = {placed:res.placed, gen:gen, fa:fa, lvl:lvlUsed, trunc:trunc, cost:cost};
+      if(exact){ allC.push(cand); continue; }
+      if(!best || fa > best.fa + EPS || (Math.abs(fa - best.fa) <= EPS && gen.length < best.gen.length)){
+        best = cand; pool = [cand];
+      } else if(Math.abs(fa - best.fa) <= EPS && gen.length === best.gen.length && pool.length < 40){
+        pool.push(cand);
+      }
+    }
+    if(exact && allC.length){
+      var mc = Infinity;
+      allC.forEach(function(c){ if(c.cost < mc) mc = c.cost; });
+      pool = allC.filter(function(c){ return c.cost <= mc * 1.03 + 0.01; }).slice(0, 40);
+    }
+    if(!pool.length){
+      showError('The required boxes do not fit together in this space. Try allowing 90° turns or a larger space.');
+      return;
+    }
+    var pick = pool[seed % pool.length];
+    curCap = (fillOn && capN) ? capN : 0;
+    render(W, H, unit, pick, fillOn);
+    if(fillOn && capN){
+      var note = '';
+      if(exact){
+        if(pick.gen.length){
+          var small = pick.gen[0], big = pick.gen[0], outside = false;
+          pick.gen.forEach(function(b){
+            if(b.w * b.h < small.w * small.h) small = b;
+            if(b.w * b.h > big.w * big.h) big = b;
+            if(Math.min(b.w, b.h) < P.min - EPS || Math.max(b.w, b.h) > P.max + EPS) outside = true;
+          });
+          note = 'Exactly ' + capN + ' boxes. Fill boxes run from ' + fmt(small.w) + '×' + fmt(small.h) + ' to ' + fmt(big.w) + '×' + fmt(big.h) + ' ' + unit + '.';
+          if(outside) note += ' Some sides fall outside your size range; change the count or the range to bring them in.';
+        } else if(capN > items.length){
+          note = 'The leftover space is too small or too thin to place the remaining boxes.';
+        }
+      } else if(pick.trunc) note = 'A limit of ' + capN + ' boxes is too tight to fill the space, so the smallest boxes were dropped.';
+      else if(pick.lvl > 0) note = 'Small boxes were combined into larger ones, up to ' + fmt(levels[pick.lvl].max) + ' ' + unit + ' on a side, to stay within ' + capN + ' boxes.';
+      if(note) $('msg').innerHTML = '<div class="note">' + note + '</div>';
+    }
+  }
+
+  /* ---------- drawing and editing ---------- */
+  var cur = null, undoStack = [], curCap = 0;
+
+  function render(W, H, unit, L, fillOn){
+    var id = 0;
+    var all = L.placed.map(function(b){ return {id:id++, x:b.x, y:b.y, w:b.w, h:b.h, kind:'req', ri:b.ri}; })
+      .concat(L.gen.map(function(b){ return {id:id++, x:b.x, y:b.y, w:b.w, h:b.h, kind:'gen'}; }));
+    cur = {W:W, H:H, unit:unit, all:all, sel:{}, nextId:id};
+    undoStack = [];
+    draw();
+  }
+
+  function draw(){
+    var W = cur.W, H = cur.H, unit = cur.unit, all = cur.all;
+    var S = 600 / Math.max(W, H);
+    var vw = W * S, vh = H * S;
+    var svg = '<svg viewBox="0 0 ' + vw.toFixed(1) + ' ' + vh.toFixed(1) + '" role="group" aria-label="Drawer layout. Activate boxes to select them.">';
+    svg += '<defs><pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
+           '<line x1="0" y1="0" x2="0" y2="10" stroke="var(--hatch)" stroke-width="3"/></pattern></defs>';
+    svg += '<rect x="0" y="0" width="' + vw.toFixed(1) + '" height="' + vh.toFixed(1) + '" fill="url(#hatch)" stroke="var(--ink)" stroke-width="2"/>';
+
+    var drawRect = function(b){
+      var hue = b.kind === 'req' ? HUES[b.ri % HUES.length] : GEN_HUE;
+      var on = !!cur.sel[b.id];
+      return '<rect class="box ' + b.kind + (on ? ' sel' : '') + '" data-id="' + b.id + '" tabindex="0" role="button" aria-pressed="' + on +
+             '" aria-label="Box ' + fmt(b.w) + ' by ' + fmt(b.h) + '" style="--h:' + hue + '" x="' + (b.x * S).toFixed(1) + '" y="' + (b.y * S).toFixed(1) +
+             '" width="' + (b.w * S).toFixed(1) + '" height="' + (b.h * S).toFixed(1) + '"/>';
+    };
+    all.forEach(function(b){ if(!cur.sel[b.id]) svg += drawRect(b); });
+    all.forEach(function(b){ if(cur.sel[b.id]) svg += drawRect(b); });
+    all.forEach(function(b){
+      var label = b.label || (fmt(b.w) + '×' + fmt(b.h));
+      var fs = Math.min(22, b.h * S * 0.45, (b.w * S * 0.9) / (label.length * 0.62));
+      if(fs >= 11){
+        svg += '<text class="lbl" font-size="' + fs.toFixed(1) + '" x="' + ((b.x + b.w / 2) * S).toFixed(1) + '" y="' + ((b.y + b.h / 2) * S).toFixed(1) + '">' + label + '</text>';
+      }
+    });
+    svg += '</svg>';
+    $('svgHost').innerHTML = svg;
+    $('cap').textContent = fmt(W) + ' × ' + fmt(H) + ' ' + unit + '  (width × depth). Hatched area is unused.';
+
+    var total = W * H, used = 0;
+    all.forEach(function(b){ used += b.w * b.h; });
+    $('tCov').textContent = (used / total * 100).toFixed(1) + '%';
+    $('tBox').textContent = all.length + (curCap ? ' / ' + curCap : '');
+    $('tWaste').textContent = fmt(total - used);
+    $('tWasteU').textContent = 'Unused sq ' + unit;
+
+    var rowsHtml = '';
+    var counts = {};
+    all.forEach(function(b){
+      if(b.kind !== 'req') return;
+      var k = b.ri + '|' + fmt(b.w) + '×' + fmt(b.h);
+      counts[k] = (counts[k] || 0) + 1;
+    });
+    Object.keys(counts).forEach(function(k){
+      var parts = k.split('|'), hue = HUES[parseInt(parts[0], 10) % HUES.length];
+      rowsHtml += '<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px;background:hsl(' + hue + ' var(--sat) var(--lit));border:1px solid var(--ink)"></span>' + parts[1] + '</td><td>Required</td><td class="n">' + counts[k] + '</td></tr>';
+    });
+    var gc = {};
+    all.forEach(function(b){
+      if(b.kind !== 'gen') return;
+      var k = fmt(b.w) + '×' + fmt(b.h);
+      gc[k] = (gc[k] || 0) + 1;
+    });
+    Object.keys(gc).sort(function(a, b){ return gc[b] - gc[a]; }).forEach(function(k){
+      rowsHtml += '<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px;background:hsl(' + GEN_HUE + ' var(--sat) var(--lit-gen));border:1px solid var(--ink)"></span>' + k + '</td><td>Auto-filled</td><td class="n">' + gc[k] + '</td></tr>';
+    });
+    if(!rowsHtml) rowsHtml = '<tr><td colspan="3">No boxes yet.</td></tr>';
+    $('rows').innerHTML = rowsHtml;
+
+    var json = {drawer:{width:W, depth:H, unit:unit}, boxes:all.map(function(b){
+      return {kind:b.kind === 'req' ? 'required' : 'filled', label:b.label || '', x:rnd(b.x), y:rnd(b.y), w:rnd(b.w), h:rnd(b.h)};
+    })};
+    lastLayout = JSON.stringify(json, null, 2);
+    $('jsonOut').value = lastLayout;
+    updateTools();
+    schedulePreview();
+  }
+
+  function selList(){
+    return cur ? cur.all.filter(function(b){ return cur.sel[b.id]; }) : [];
+  }
+
+  function unionRect(list){
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, area = 0;
+    list.forEach(function(b){
+      x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y);
+      x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h);
+      area += b.w * b.h;
+    });
+    var w = x1 - x0, h = y1 - y0;
+    if(Math.abs(area - w * h) > 1e-4) return null;
+    return {x:x0, y:y0, w:w, h:h};
+  }
+
+  function updateTools(){
+    var s = selList(), n = s.length, r = n >= 2 ? unionRect(s) : null, msg;
+    $('bCombine').disabled = !r;
+    $('bSame').disabled = n < 1;
+    $('bClear').disabled = n < 1;
+    $('bUndo').disabled = !undoStack.length;
+    $('lblSet').disabled = n < 1;
+    if(n === 0) msg = 'Tap boxes to select them. Changing any setting above resets your merges.';
+    else if(n === 1) msg = '1 selected. Tap a neighbor to combine, or select every box of this size.';
+    else if(r) msg = n + ' selected. Combining makes one ' + fmt(r.w) + '×' + fmt(r.h) + ' ' + cur.unit + ' box.';
+    else msg = n + ' selected. They must touch and form a solid rectangle to combine.';
+    $('toolMsg').textContent = msg;
+  }
+
+  function pushUndo(){
+    undoStack.push(JSON.stringify({all:cur.all, nextId:cur.nextId}));
+  }
+
+  function sizeKey(b){
+    var a = Math.min(b.w, b.h), c = Math.max(b.w, b.h);
+    return Math.round(a * 1000) + 'x' + Math.round(c * 1000);
+  }
+
+  function mergeInto(list){
+    var r = unionRect(list);
+    var allReq = list.every(function(b){ return b.kind === 'req'; });
+    var ids = {};
+    list.forEach(function(b){ ids[b.id] = true; });
+    cur.all = cur.all.filter(function(b){ return !ids[b.id]; });
+    var keep = list.filter(function(b){ return b.label; })[0];
+    cur.all.push({id:cur.nextId++, x:r.x, y:r.y, w:r.w, h:r.h, kind:allReq ? 'req' : 'gen', ri:list[0].ri || 0, label:keep ? keep.label : ''});
+  }
+
+  function setupTools(){
+    $('svgHost').addEventListener('click', function(e){
+      var el = e.target.closest ? e.target.closest('rect.box') : null;
+      if(!el || !cur) return;
+      var id = el.getAttribute('data-id');
+      if(cur.sel[id]) delete cur.sel[id]; else cur.sel[id] = true;
+      draw();
+    });
+    $('svgHost').addEventListener('keydown', function(e){
+      if(e.key !== 'Enter' && e.key !== ' ') return;
+      var el = e.target.closest ? e.target.closest('rect.box') : null;
+      if(!el || !cur) return;
+      e.preventDefault();
+      var id = el.getAttribute('data-id');
+      if(cur.sel[id]) delete cur.sel[id]; else cur.sel[id] = true;
+      draw();
+      var again = $('svgHost').querySelector('rect.box[data-id="' + id + '"]');
+      if(again) again.focus();
+    });
+    $('bCombine').addEventListener('click', function(){
+      var s = selList();
+      if(s.length < 2 || !unionRect(s)) return;
+      pushUndo();
+      mergeInto(s);
+      cur.sel = {};
+      $('msg').innerHTML = '';
+      draw();
+    });
+    $('bSame').addEventListener('click', function(){
+      var keys = {};
+      selList().forEach(function(b){ keys[sizeKey(b)] = true; });
+      cur.all.forEach(function(b){ if(keys[sizeKey(b)]) cur.sel[b.id] = true; });
+      draw();
+    });
+    $('bClear').addEventListener('click', function(){ cur.sel = {}; draw(); });
+    $('bUndo').addEventListener('click', function(){
+      if(!undoStack.length) return;
+      var snap = JSON.parse(undoStack.pop());
+      cur.all = snap.all; cur.nextId = snap.nextId; cur.sel = {};
+      draw();
+    });
+    $('bReset').addEventListener('click', run);
+    $('bAuto').addEventListener('click', function(){
+      pushUndo();
+      var used = {}, merged = 0, list = cur.all.slice().sort(function(a, b){ return a.y - b.y || a.x - b.x; });
+      var near = function(p, q){ return Math.abs(p - q) < 1e-4; };
+      list.forEach(function(a){
+        if(used[a.id] || a.kind !== 'gen') return;
+        for(var i = 0; i < list.length; i++){
+          var b = list[i];
+          if(b === a || used[b.id] || b.kind !== 'gen') continue;
+          if(!near(a.w, b.w) || !near(a.h, b.h)) continue;
+          var side = near(a.x + a.w, b.x) && near(a.y, b.y);
+          var below = near(a.y + a.h, b.y) && near(a.x, b.x);
+          if(side || below){
+            used[a.id] = used[b.id] = true;
+            mergeInto([a, b]);
+            merged++;
+            break;
+          }
+        }
+      });
+      if(!merged){
+        undoStack.pop();
+        updateTools();
+        $('toolMsg').textContent = 'No same-size neighbors to combine.';
+        return;
+      }
+      cur.sel = {};
+      $('msg').innerHTML = '';
+      draw();
+      $('toolMsg').textContent = 'Merged ' + merged + ' pair' + (merged > 1 ? 's' : '') + '. Press again to keep merging.';
+    });
+  }
+
+  /* ---------- 3D export: STL + 3MF inside one zip ---------- */
+  var dlApi = null;
+
+  function binMesh(x0, y0, x1, y1, H, f, t, r, tex, slots, zs, dimples){
+    if(r > 0 || tex || (slots && slots.length)){
+      var us = filOffsets(r), lx = [], ly = [], Dm = y0 + y1, pk = null;
+      us.forEach(function(u){
+        lx.push(x0 + u, x0 + t - u, x1 - t + u, x1 - u);
+        ly.push(y0 + u, y0 + t - u, y1 - t + u, y1 - u);
+      });
+      if(slots && slots.length){
+        pk = {zs:0, rects:[], dimples:[], holes:toPlanHoles(slots, Dm)};
+        pk.holes.forEach(function(h){
+          if(h.nax === 'x'){ ly.push(h.pos - h.S / 2, h.pos + h.S / 2); lx.push(h.pOut, h.pIn); }
+          else { lx.push(h.pos - h.S / 2, h.pos + h.S / 2); ly.push(h.pOut, h.pIn); }
+        });
+      }
+      var bm = bandMesh(dedupSort(lx), dedupSort(ly), function(px, py){ return Math.min(px - x0, x1 - px, py - y0, y1 - py); },
+        function(){ return true; }, t, f, H, r, Dm, tex, pk);
+      return (slots && slots.length) ? carveHoles(bm, slots, t) : bm;
+    }
+    var V = [
+      [x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0],
+      [x0, y0, H], [x1, y0, H], [x1, y1, H], [x0, y1, H],
+      [x0 + t, y0 + t, H], [x1 - t, y0 + t, H], [x1 - t, y1 - t, H], [x0 + t, y1 - t, H],
+      [x0 + t, y0 + t, f], [x1 - t, y0 + t, f], [x1 - t, y1 - t, f], [x0 + t, y1 - t, f]
+    ];
+    var T = [];
+    var quad = function(a, b, c, d){ T.push([a, b, c], [a, c, d]); };
+    T.push([0, 2, 1], [0, 3, 2]);
+    quad(0, 1, 5, 4); quad(1, 2, 6, 5); quad(2, 3, 7, 6); quad(3, 0, 4, 7);
+    quad(4, 5, 9, 8); quad(5, 6, 10, 9); quad(6, 7, 11, 10); quad(7, 4, 8, 11);
+    quad(12, 8, 9, 13); quad(13, 9, 10, 14); quad(14, 10, 11, 15); quad(15, 11, 8, 12);
+    T.push([12, 13, 14], [12, 14, 15]);
+    return {V:V, T:T};
+  }
+
+  /* rim fillet: quarter-circle profile on both top edges of a wall, sampled in a few steps */
+  function filOffsets(r){
+    var us = [0], N = 4, k;
+    if(!(r > 0)) return us;
+    for(k = 1; k <= N; k++) us.push(r * (1 - Math.cos(k * Math.PI / 2 / N)));
+    return us;
+  }
+  function filZ(u, r, H){
+    if(!(r > 0) || u >= r) return H;
+    if(u < 0) u = 0;
+    return H - r + Math.sqrt(Math.max(0, r * r - (r - u) * (r - u)));
+  }
+
+  /* wood-grain texture: shallow grooves with a wavy, noisy phase, cut inward from the outer wall face */
+  var GRAINS = {
+    oak:      {P:3.5, wf:0.30, w1:2.2, w2:0.9, w3:0.04, amp0:0.55, ampV:0.9, knots:false, mul:1},
+    pine:     {P:4.5, wf:0.30, w1:1.5, w2:0.35, w3:0.02, amp0:0.60, ampV:0.8, knots:true, ka:0.9, mul:1},
+    walnut:   {P:2.2, wf:0.34, w1:1.4, w2:0.6, w3:0.03, amp0:0.70, ampV:0.5, knots:false, mul:0.9},
+    rustic:   {P:6.0, wf:0.32, w1:2.0, w2:0.6, w3:0.04, amp0:0.55, ampV:1.0, knots:true, ka:1.1, mul:1.5},
+    straight: {P:4.0, wf:0.28, w1:0.25, w2:0.05, w3:0.0, amp0:1.00, ampV:0.0, knots:false, mul:1}
+  };
+  function hash2(ix, iy){
+    var v = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  }
+  function noise2(x, y){
+    var ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    var a = hash2(ix, iy), b = hash2(ix + 1, iy), c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
+    return (a + (b - a) * fx) + ((c + (d - c) * fx) - (a + (b - a) * fx)) * fy;
+  }
+  function knotWarp(sg, z, ka){
+    var KX = 70, KZ = 45, cx = Math.floor(sg / KX), cz = Math.floor(z / KZ), w = 0, i, j;
+    for(i = -1; i <= 1; i++) for(j = -1; j <= 1; j++){
+      var gx = cx + i, gz = cz + j;
+      if(hash2(gx * 1.7 + 40, gz * 2.3 + 9) < 0.55) continue;
+      var kx = (gx + 0.2 + 0.6 * hash2(gx + 5, gz + 1)) * KX, kz = (gz + 0.2 + 0.6 * hash2(gx + 2, gz + 8)) * KZ;
+      var sx = 8 + 6 * hash2(gx + 9, gz + 4), sz = 4 + 3 * hash2(gx + 3, gz + 6);
+      var dx = sg - kx, dz = z - kz;
+      w += ka * Math.exp(-(dx * dx / (2 * sx * sx) + dz * dz / (2 * sz * sz)));
+    }
+    return w;
+  }
+  function grainDepth(sg, z, tex){
+    var g = tex.g;
+    var warp = g.w1 * (noise2(sg * 0.03, z * 0.1) - 0.5) + g.w2 * (noise2(sg * 0.11 + 7, z * 0.3) - 0.5) + g.w3 * (noise2(sg * 0.6, z * 0.8) - 0.5);
+    if(g.knots) warp += knotWarp(sg, z, g.ka || 1);
+    var ph = z / g.P + warp, fr = ph - Math.floor(ph);
+    if(fr >= g.wf) return 0;
+    var amp = g.amp0 + g.ampV * noise2(sg * 0.05 + 3, z * 0.25 + 11);
+    return Math.min(tex.depth, tex.depth * amp) * 0.5 * (1 - Math.cos(2 * Math.PI * fr / g.wf));
+  }
+  function smooth01(x){ x = x < 0 ? 0 : (x > 1 ? 1 : x); return x * x * (3 - 2 * x); }
+
+  /* heightfield bin on a tensor grid: dist = depth into the wall band (0 at the outline, t at the inside face).
+     tex (optional) cuts a wood grain into the outer faces. pk (optional) = {rects, zs}: pockets cut into the wall from the top down to zs. */
+  function bandMesh(xs, ys, dist, inside, t, f, H, r, Dm, tex, pk){
+    var nx = xs.length - 1, ny = ys.length - 1, a, b, k, cls = [], zc = {}, V = [], T = [], vid = {};
+    var zsP = pk ? pk.zs : 0;
+    if(pk && !tex) tex = {depth:0, ds:1e9, dz:1e9, g:GRAINS.oak};
+    for(a = 0; a < nx; a++){
+      cls[a] = [];
+      for(b = 0; b < ny; b++){
+        var px = (xs[a] + xs[a + 1]) / 2, py = (ys[b] + ys[b + 1]) / 2, c = 0;
+        if(inside(px, py)){
+          var d = dist(px, py);
+          c = d >= t - 1e-9 ? 1 : (d >= -1e-9 ? 2 : 0);
+          if(c === 2 && pk){
+            for(k = 0; k < pk.rects.length; k++){
+              var q = pk.rects[k];
+              if(px > q[0] && px < q[2] && py > q[1] && py < q[3]){ c = 3; break; }
+            }
+          }
+        }
+        cls[a][b] = c;
+      }
+    }
+    var zw = function(i, j){
+      var key = i + ',' + j;
+      if(zc[key] === undefined){
+        var d = dist(xs[i], ys[j]);
+        d = d < 0 ? 0 : (d > t ? t : d);
+        zc[key] = Math.min(filZ(d, r, H), filZ(t - d, r, H));
+      }
+      return zc[key];
+    };
+    var topOf = function(cl, i, j){ return cl === 0 ? 0 : (cl === 1 ? f : (cl === 2 ? zw(i, j) : zsP)); };
+    var RH = [0, f, H, zsP];
+    var pt = function(x, y, z){
+      var key = Math.round(x * 1e4) + ',' + Math.round(y * 1e4) + ',' + Math.round(z * 1e4);
+      if(vid[key] === undefined){ vid[key] = V.length; V.push([x, Dm - y, z]); }
+      return vid[key];
+    };
+    var vtx = function(i, j, z){ return pt(xs[i], ys[j], z); };
+    var tri = function(p, q2, r2){ T.push([p, r2, q2]); };
+    var quad = function(A, B, C, D){ tri(A, B, C); tri(A, C, D); };
+    var cAt = function(i, j){ return (i < 0 || j < 0 || i >= nx || j >= ny) ? 0 : cls[i][j]; };
+    var isOut = function(i, j){ return cAt(i - 1, j - 1) === 0 || cAt(i, j - 1) === 0 || cAt(i - 1, j) === 0 || cAt(i, j) === 0; };
+    var fan = function(ring, cx, cy, cz){
+      var cid = pt(cx, cy, cz), n = ring.length, i;
+      for(i = 0; i < n; i++) tri(cid, ring[i], ring[(i + 1) % n]);
+    };
+
+    var corners = [], rowsFor = null;
+    if(tex){
+      var i2, j2;
+      for(i2 = 0; i2 <= nx; i2++) for(j2 = 0; j2 <= ny; j2++){
+        var c1 = cAt(i2 - 1, j2 - 1), c2 = cAt(i2, j2 - 1), c3 = cAt(i2 - 1, j2), c4 = cAt(i2, j2);
+        var v1 = c1 === 0, v2 = c2 === 0, v3 = c3 === 0, v4 = c4 === 0;
+        var nv = (v1 ? 1 : 0) + (v2 ? 1 : 0) + (v3 ? 1 : 0) + (v4 ? 1 : 0);
+        if(nv === 1 || nv === 3 || (nv === 2 && v1 === v4) || (nv > 0 && (c1 === 3 || c2 === 3 || c3 === 3 || c4 === 3))) corners.push([xs[i2], ys[j2]]);
+      }
+      rowsFor = function(zTop){
+        var out = [0], q = 1, z;
+        for(;; q++){
+          z = q * tex.dz;
+          if(z >= zTop - 0.05) break;
+          if(pk && Math.abs(z - zsP) < 0.05) continue;
+          out.push(z);
+        }
+        if(pk && zsP > 0.05 && zsP < zTop - 0.05) out.push(zsP);
+        if(pk && pk.holes) pk.holes.forEach(function(h){
+          [h.zc - h.S / 2, h.zc + h.S / 2].forEach(function(zz){ if(zz > 0.05 && zz < zTop - 0.05) out.push(zz); });
+        });
+        out.push(zTop);
+        out.sort(function(p, q2){ return p - q2; });
+        return out.filter(function(q3, i3){ return !i3 || q3 - out[i3 - 1] > 1e-6; });
+      };
+    }
+    var edgePts = function(s0, s1){
+      var m = Math.max(1, Math.ceil(Math.abs(s1 - s0) / tex.ds)), out = [], q;
+      for(q = 0; q <= m; q++) out.push(s0 + (s1 - s0) * q / m);
+      return out;
+    };
+    var cornerFade = function(x, y){
+      var best = 1e9, q;
+      for(q = 0; q < corners.length; q++){
+        var dd = Math.hypot(corners[q][0] - x, corners[q][1] - y);
+        if(dd < best) best = dd;
+      }
+      return smooth01(best / 2.5);
+    };
+    /* face: 'L','R' run along y at x = c; 'D','U' run along x at y = c; inward sign +1 for L and D, -1 for R and U */
+    var outerFace = function(face, c, s0, s1, zTop, flat){
+      var sl = edgePts(s0, s1), horiz = (face === 'D' || face === 'U'), sgn = (face === 'L' || face === 'D') ? 1 : -1;
+      var zr = rowsFor(zTop), nr = zr.length - 1, q, w;
+      var fades = sl.map(function(s){ return flat ? 0 : cornerFade(horiz ? s : c, horiz ? c : s); });
+      var grid2 = sl.map(function(s, ci){
+        return zr.map(function(z){
+          var dep = 0;
+          if(fades[ci] > 0){
+            var fz = smooth01(z / 0.8) * smooth01((zTop - z) / 0.8);
+            if(fz > 0) dep = grainDepth(s + c * 0.37, z, tex) * fades[ci] * fz;
+          }
+          var off = sgn * dep;
+          return horiz ? pt(s, c + off, z) : pt(c + off, s, z);
+        });
+      });
+      var typeA = (face === 'L' || face === 'U');
+      for(q = 0; q < sl.length - 1; q++) for(w = 0; w < nr; w++){
+        var p00 = grid2[q][w], p01 = grid2[q][w + 1], p10 = grid2[q + 1][w], p11 = grid2[q + 1][w + 1];
+        if(typeA) quad(p00, p01, p11, p10); else quad(p00, p10, p11, p01);
+      }
+    };
+    /* vertical face between a taller cell (class hc) and a lower neighbour (class nb); v1 and v2 are grid vertices.
+       typeA = order (v1lo, v1hi, v2hi, v2lo), otherwise (v1lo, v2lo, v2hi, v1hi). inward = unit step into the taller cell.
+       Faces along a notch flank can carry snap dimples (spherical dents pushed into the wall). */
+    var sideFace = function(typeA, v1, v2, nb, hc, inward){
+      var lo1 = topOf(nb, v1[0], v1[1]), lo2 = topOf(nb, v2[0], v2[1]), hi1 = topOf(hc, v1[0], v1[1]), hi2 = topOf(hc, v2[0], v2[1]);
+      var o1 = tex && nb !== 0 && isOut(v1[0], v1[1]), o2 = tex && nb !== 0 && isOut(v2[0], v2[1]);
+      var dims = [];
+      if(pk && pk.dimples && nb === 3 && hc === 2){
+        var axisY = ys[v1[1]] === ys[v2[1]], plane = axisY ? ys[v1[1]] : xs[v1[0]];
+        var na = axisY ? xs[v1[0]] : ys[v1[1]], nbb = axisY ? xs[v2[0]] : ys[v2[1]], aLo = Math.min(na, nbb), aHi = Math.max(na, nbb);
+        pk.dimples.forEach(function(d){
+          if((d.axis === 'y') === axisY && Math.abs(d.plane - plane) < 1e-6 && aHi > d.n0 - d.R + 1e-6 && aLo < d.n0 + d.R - 1e-6) dims.push(d);
+        });
+      }
+      var along = function(v){ return (ys[v[1]] === ys[(v === v1 ? v2 : v1)[1]]) ? xs[v[0]] : ys[v[1]]; };
+      var delta = function(v, z){
+        var best = 0, n = along(v);
+        dims.forEach(function(d){
+          var q = 1 - ((n - d.n0) * (n - d.n0) + (z - d.z0) * (z - d.z0)) / (d.R * d.R);
+          if(q > 0) best = Math.max(best, d.dd * Math.sqrt(q));
+        });
+        return best;
+      };
+      var rowsOf = function(v, out, hi, lo){
+        var z = out ? rowsFor(hi).filter(function(q){ return q > lo + 1e-6 && q < hi - 1e-6; }) : [];
+        if(pk && pk.holes) pk.holes.forEach(function(h){
+          var hx = h.nax === 'x', nv = hx ? xs[v[0]] : ys[v[1]], av = hx ? ys[v[1]] : xs[v[0]];
+          if((Math.abs(nv - h.pIn) < 1e-4 || Math.abs(nv - h.pOut) < 1e-4) && Math.abs(av - h.pos) <= h.S / 2 + 1e-4){
+            [h.zc - h.S / 2, h.zc + h.S / 2].forEach(function(z2){ if(z2 > lo + 1e-6 && z2 < hi - 1e-6) z.push(z2); });
+          }
+        });
+        dims.forEach(function(d){
+          for(var kk = -3; kk <= 3; kk++){
+            var zz = d.z0 + kk * d.R / 3;
+            if(zz > lo + 1e-6 && zz < hi - 1e-6) z.push(zz);
+          }
+        });
+        z.sort(function(p2, q2){ return p2 - q2; });
+        return z.filter(function(q, i){ return !i || q - z[i - 1] > 1e-6; });
+      };
+      var pv = function(v, z){
+        var dl = dims.length ? delta(v, z) : 0;
+        return pt(xs[v[0]] + inward[0] * dl, ys[v[1]] + inward[1] * dl, z);
+      };
+      var col = function(v, lo, hi, mids){
+        var arr = [pv(v, lo)];
+        mids.forEach(function(z){ arr.push(pv(v, z)); });
+        arr.push(pv(v, hi));
+        return arr;
+      };
+      var e1 = col(v1, lo1, hi1, rowsOf(v1, o1, hi1, lo1)), e2 = col(v2, lo2, hi2, rowsOf(v2, o2, hi2, lo2));
+      var k;
+      if(e1.length === e2.length){
+        for(k = 0; k < e1.length - 1; k++){
+          if(typeA) quad(e1[k], e1[k + 1], e2[k + 1], e2[k]);
+          else quad(e1[k], e2[k], e2[k + 1], e1[k + 1]);
+        }
+        return;
+      }
+      var ring = typeA ? e1.concat(e2.slice().reverse()) : [e1[0]].concat(e2, e1.slice(1).reverse());
+      var zsum = 0;
+      fan(ring, (xs[v1[0]] + xs[v2[0]]) / 2, (ys[v1[1]] + ys[v2[1]]) / 2, (lo1 + lo2 + hi1 + hi2) / 4);
+    };
+
+    for(a = 0; a < nx; a++) for(b = 0; b < ny; b++){
+      var h = cls[a][b];
+      if(!h) continue;
+      var zt = function(i, j){ return topOf(h, i, j); };
+      var nl = cAt(a - 1, b), nr2 = cAt(a + 1, b), nd = cAt(a, b - 1), nu = cAt(a, b + 1);
+      var wall = h === 2 || h === 3;
+      var oL = tex && wall && nl === 0, oR = tex && wall && nr2 === 0, oD = tex && wall && nd === 0, oU = tex && wall && nu === 0;
+      var x0 = xs[a], x1 = xs[a + 1], y0 = ys[b], y1 = ys[b + 1];
+      if(oL || oR || oD || oU){
+        var lL = oL ? edgePts(y0, y1) : null, lR = oR ? edgePts(y0, y1) : null, lD = oD ? edgePts(x0, x1) : null, lU = oU ? edgePts(x0, x1) : null;
+        var inner = function(l){ return l.slice(1, l.length - 1); };
+        var ring = [pt(x0, y0, 0)];
+        if(oL) inner(lL).forEach(function(s){ ring.push(pt(x0, s, 0)); });
+        ring.push(pt(x0, y1, 0));
+        if(oU) inner(lU).forEach(function(s){ ring.push(pt(s, y1, 0)); });
+        ring.push(pt(x1, y1, 0));
+        if(oR) inner(lR).reverse().forEach(function(s){ ring.push(pt(x1, s, 0)); });
+        ring.push(pt(x1, y0, 0));
+        if(oD) inner(lD).reverse().forEach(function(s){ ring.push(pt(s, y0, 0)); });
+        fan(ring, (x0 + x1) / 2, (y0 + y1) / 2, 0);
+        var z00 = zt(a, b), z10 = zt(a + 1, b), z11 = zt(a + 1, b + 1), z01 = zt(a, b + 1);
+        var lin = function(za, zb2, s, sa, sb){ return za + (zb2 - za) * (s - sa) / (sb - sa); };
+        var ring2 = [pt(x0, y0, z00)];
+        if(oD) inner(lD).forEach(function(s){ ring2.push(pt(s, y0, lin(z00, z10, s, x0, x1))); });
+        ring2.push(pt(x1, y0, z10));
+        if(oR) inner(lR).forEach(function(s){ ring2.push(pt(x1, s, lin(z10, z11, s, y0, y1))); });
+        ring2.push(pt(x1, y1, z11));
+        if(oU) inner(lU).reverse().forEach(function(s){ ring2.push(pt(s, y1, lin(z01, z11, s, x0, x1))); });
+        ring2.push(pt(x0, y1, z01));
+        if(oL) inner(lL).reverse().forEach(function(s){ ring2.push(pt(x0, s, lin(z00, z01, s, y0, y1))); });
+        fan(ring2, (x0 + x1) / 2, (y0 + y1) / 2, (z00 + z10 + z11 + z01) / 4);
+      } else {
+        quad(vtx(a, b, 0), vtx(a, b + 1, 0), vtx(a + 1, b + 1, 0), vtx(a + 1, b, 0));
+        quad(vtx(a, b, zt(a, b)), vtx(a + 1, b, zt(a + 1, b)), vtx(a + 1, b + 1, zt(a + 1, b + 1)), vtx(a, b + 1, zt(a, b + 1)));
+      }
+      var flat = h === 3;
+      if(oL) outerFace('L', x0, y0, y1, zt(a, b), flat);
+      else if(RH[h] > RH[nl]) sideFace(true, [a, b], [a, b + 1], nl, h, [1, 0]);
+      if(oR) outerFace('R', x1, y0, y1, zt(a + 1, b), flat);
+      else if(RH[h] > RH[nr2]) sideFace(false, [a + 1, b], [a + 1, b + 1], nr2, h, [-1, 0]);
+      if(oD) outerFace('D', y0, x0, x1, zt(a, b), flat);
+      else if(RH[h] > RH[nd]) sideFace(false, [a, b], [a + 1, b], nd, h, [0, 1]);
+      if(oU) outerFace('U', y1, x0, x1, zt(a, b + 1), flat);
+      else if(RH[h] > RH[nu]) sideFace(true, [a, b + 1], [a + 1, b + 1], nu, h, [0, -1]);
+    }
+    return {V:V, T:T};
+  }
+
+  function toPlanDimples(list, Dm){
+    return (list || []).map(function(d){
+      return d.axis === 'y' ? {axis:'y', plane:Dm - d.plane, n0:d.n0, z0:d.z0, R:d.R, dd:d.dd}
+                            : {axis:'x', plane:d.plane, n0:Dm - d.n0, z0:d.z0, R:d.R, dd:d.dd};
+    });
+  }
+
+  function dedupSort(v){
+    v.sort(function(p, q){ return p - q; });
+    var out = [];
+    v.forEach(function(x){ if(!out.length || x - out[out.length - 1] > 1e-6) out.push(x); });
+    return out;
+  }
+
+  /* shared wall runs between boxes, in final mm: orient v = boundary at x = c, orient h = boundary at y = c; A is the smaller side */
+  function segsAuto(boxes, s, Dm){
+    var segs = [], eps = 1e-6, i, j;
+    for(i = 0; i < boxes.length; i++) for(j = i + 1; j < boxes.length; j++){
+      var A = boxes[i], B = boxes[j], lo, hi;
+      var pairs = [[A, i, B, j], [B, j, A, i]];
+      pairs.forEach(function(pr){
+        var L = pr[0], li = pr[1], R = pr[2], ri = pr[3];
+        if(Math.abs(L.x + L.w - R.x) < eps){
+          lo = Math.max(L.y, R.y); hi = Math.min(L.y + L.h, R.y + R.h);
+          if(hi - lo > eps) segs.push({orient:'v', c:(L.x + L.w) * s, lo:Dm - hi * s, hi:Dm - lo * s, A:li, B:ri});
+        }
+        if(Math.abs(L.y + L.h - R.y) < eps){
+          lo = Math.max(L.x, R.x); hi = Math.min(L.x + L.w, R.x + R.w);
+          if(hi - lo > eps) segs.push({orient:'h', c:Dm - (L.y + L.h) * s, lo:lo * s, hi:hi * s, A:ri, B:li});
+        }
+      });
+    }
+    return segs;
+  }
+
+  function segsGrid(g, s){
+    var cs = g.s * s, Dm = g.D * s, runs = {}, segs = [], r, c;
+    var add = function(orient, line, idx, idA, idB, c0, c1){
+      var key = orient + '|' + line + '|' + idA + '|' + idB;
+      (runs[key] = runs[key] || {orient:orient, line:line, A:idA, B:idB, cells:[]}).cells.push(idx);
+    };
+    for(r = 0; r < g.m; r++) for(c = 0; c < g.n; c++){
+      var o = g.owner[r * g.n + c];
+      if(!o) continue;
+      if(c + 1 < g.n){
+        var o2 = g.owner[r * g.n + c + 1];
+        if(o2 && o2 !== o) add('v', c + 1, r, o, o2);
+      }
+      if(r + 1 < g.m){
+        var o3 = g.owner[(r + 1) * g.n + c];
+        if(o3 && o3 !== o) add('h', r + 1, c, o3, o);
+      }
+    }
+    Object.keys(runs).forEach(function(k){
+      var run = runs[k], cells = run.cells.sort(function(p, q){ return p - q; }), i0 = 0, i;
+      for(i = 1; i <= cells.length; i++){
+        if(i === cells.length || cells[i] !== cells[i - 1] + 1){
+          var a = cells[i0], z = cells[i - 1];
+          if(run.orient === 'v') segs.push({orient:'v', c:run.line * cs, lo:Dm - (z + 1) * cs, hi:Dm - a * cs, A:run.A, B:run.B});
+          else segs.push({orient:'h', c:Dm - run.line * cs, lo:a * cs, hi:(z + 1) * cs, A:run.A, B:run.B});
+          i0 = i;
+        }
+      }
+    });
+    return segs;
+  }
+
+  /* ---------- hidden snap pins: a round hole through both neighbouring walls, a pin plug pushed in from one box and a socket plug from the other ---------- */
+  function keyParams(t, gap, clr, snap){
+    var rh = 3.2;
+    return {wd:10, clr:clr, gap:gap, t:t, bd:snap, rh:rh, Rs:rh - clr, Rh:rh + 3.2, hh:1.6, Rp:1.9, dp:2.4, S:2 * rh + 1.6, N:40};
+  }
+
+  function placeKeys(segs, kp, spacing){
+    var keys = [], m = kp.wd / 2 + kp.clr + 3;
+    segs.forEach(function(sg){
+      var len = sg.hi - sg.lo, usable = len - 2 * m;
+      if(usable < 0) return;
+      var n = Math.max(1, Math.round(len / spacing));
+      while(n > 1 && usable / (n - 1) < kp.wd + 4) n--;
+      for(var k = 0; k < n; k++){
+        var pos = n === 1 ? (sg.lo + sg.hi) / 2 : sg.lo + m + usable * k / (n - 1);
+        keys.push({orient:sg.orient, c:sg.c, pos:pos, A:sg.A, B:sg.B});
+      }
+    });
+    return keys;
+  }
+
+  /* holes per box id (final mm) and where each plug sits: nax = axis the hole runs along */
+  function holeGeom(keys, kp, zc){
+    var holes = {};
+    keys.forEach(function(k){
+      var v = k.orient === 'v';
+      [[k.A, -1], [k.B, 1]].forEach(function(sd){
+        var sgn = sd[1], pOut = k.c + sgn * kp.gap, pIn = pOut + sgn * kp.t;
+        (holes[sd[0]] = holes[sd[0]] || []).push({nax:v ? 'x' : 'y', pOut:pOut, pIn:pIn, pos:k.pos, zc:zc, r:kp.rh, S:kp.S});
+        sd.push(pOut, pIn);
+      });
+    });
+    return holes;
+  }
+
+  function toPlanHoles(list, Dm){
+    return list.map(function(h){
+      return h.nax === 'x' ? {nax:'x', pOut:h.pOut, pIn:h.pIn, pos:Dm - h.pos, zc:h.zc, r:h.r, S:h.S}
+                           : {nax:'y', pOut:Dm - h.pOut, pIn:Dm - h.pIn, pos:h.pos, zc:h.zc, r:h.r, S:h.S};
+    });
+  }
+
+  /* replace the flat wall faces inside each hole window by a ring around a round hole, and add the bore */
+  function carveHoles(mesh, holes, t){
+    var V = mesh.V, T = mesh.T, dead = {}, add = [], N = 48, TAU = Math.PI * 2;
+    var tolP = Math.min(0.8, t / 2 - 0.05);
+    holes.forEach(function(h){
+      var ni = h.nax === 'x' ? 0 : 1, ai = h.nax === 'x' ? 1 : 0, rings = [];
+      [h.pOut, h.pIn].forEach(function(plane){
+        var half = h.S / 2 + 1e-4, bedges = {}, sgn = 0, sgnSum = 0, i;
+        var inWin = function(p){ return Math.abs(p[ni] - plane) <= tolP && Math.abs(p[ai] - h.pos) <= half && Math.abs(p[2] - h.zc) <= half; };
+        var dl = [];
+        T.forEach(function(tr, idx){
+          if(dead[idx]) return;
+          var a = V[tr[0]], b = V[tr[1]], c = V[tr[2]];
+          if(!inWin(a) || !inWin(b) || !inWin(c)) return;
+          var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+          var nn = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+          var len = Math.hypot(nn[0], nn[1], nn[2]);
+          sgnSum += nn[ni];
+          dl.push(idx);
+        });
+        sgn = sgnSum > 0 ? 1 : -1;
+        dl.forEach(function(idx){ dead[idx] = 1; var tr = T[idx]; for(i = 0; i < 3; i++) bedges[tr[i] + '_' + tr[(i + 1) % 3]] = 1; });
+        var bv = {};
+        Object.keys(bedges).forEach(function(k){
+          var q = k.split('_');
+          if(!bedges[q[1] + '_' + q[0]]){ bv[q[0]] = 1; bv[q[1]] = 1; }
+        });
+        var B = Object.keys(bv).map(Number);
+        var ang = function(p){ return Math.atan2(p[2] - h.zc, p[ai] - h.pos); };
+        B.sort(function(p, q){ return ang(V[p]) - ang(V[q]); });
+        var C = [];
+        for(i = 0; i < N; i++){
+          var th = -Math.PI + TAU * (i + 0.5) / N, p = [0, 0, 0];
+          p[ni] = plane; p[ai] = h.pos + h.r * Math.cos(th); p[2] = h.zc + h.r * Math.sin(th);
+          V.push(p); C.push(V.length - 1);
+        }
+        rings.push(C);
+        var nB = B.length, aB = function(k){ return ang(V[B[k % nB]]) + TAU * Math.floor(k / nB); };
+        var aC = function(k){ return -Math.PI + TAU * ((k % N) + 0.5) / N + TAU * Math.floor(k / N); };
+        var bi = 0, ci0 = Math.max(0, Math.floor((aB(0) + Math.PI) / TAU * N - 0.5)), ci = ci0, tri3 = [];
+        while(bi < nB || ci < ci0 + N){
+          var dB = Infinity, dC = Infinity;
+          if(bi < nB){ var pb = V[B[(bi + 1) % nB]], pc = V[C[ci % N]]; dB = Math.hypot(pb[ai] - pc[ai], pb[2] - pc[2]); }
+          if(ci < ci0 + N){ var pb2 = V[B[bi % nB]], pc2 = V[C[(ci + 1) % N]]; dC = Math.hypot(pb2[ai] - pc2[ai], pb2[2] - pc2[2]); }
+          if(bi < nB && (ci >= ci0 + N || dB <= dC)){ tri3.push([B[bi % nB], B[(bi + 1) % nB], C[ci % N]]); bi++; }
+          else { tri3.push([C[(ci + 1) % N], C[ci % N], B[bi % nB]]); ci++; }
+        }
+        var tsum = 0;
+        tri3.forEach(function(tr){
+          var a = V[tr[0]], b = V[tr[1]], c = V[tr[2]];
+          tsum += (b[ai] - a[ai]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[ai] - a[ai]);
+        });
+        /* triangle winding (a,z) counter-clockwise gives normal sign depending on the axis order */
+        var axisSign = (ni === 0) ? 1 : -1;
+        var flipAll = (tsum * axisSign * sgn) < 0;
+        tri3.forEach(function(tr){ add.push(flipAll ? [tr[0], tr[2], tr[1]] : tr); });
+      });
+      /* bore wall, facing the hole axis */
+      var C1 = rings[0], C2 = rings[1], k;
+      for(k = 0; k < N; k++){
+        var k2 = (k + 1) % N, q = [C1[k], C1[k2], C2[k2], C2[k]];
+        var P0 = V[q[0]], P1 = V[q[1]], P3 = V[q[3]];
+        var e1 = [P1[0] - P0[0], P1[1] - P0[1], P1[2] - P0[2]], e2 = [P3[0] - P0[0], P3[1] - P0[1], P3[2] - P0[2]];
+        var nn = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+        var rad = [0, 0, P0[2] - h.zc]; rad[ai] = P0[ai] - h.pos;
+        var flip = nn[0] * rad[0] + nn[1] * rad[1] + nn[2] * rad[2] > 0;
+        if(flip) q = [q[0], q[3], q[2], q[1]];
+        add.push([q[0], q[1], q[2]], [q[0], q[2], q[3]]);
+      }
+    });
+    var out = [];
+    T.forEach(function(tr, idx){ if(!dead[idx]) out.push(tr); });
+    return {V:V, T:out.concat(add)};
+  }
+
+  function revolve(prof, N){
+    var V = [], T = [], i, k, n = prof.length;
+    var idx = function(pi, ki){ return prof[pi][0] < 1e-9 ? pi * N : pi * N + (ki % N); };
+    for(i = 0; i < n; i++) for(k = 0; k < N; k++){
+      var a = 2 * Math.PI * k / N;
+      V.push([prof[i][0] * Math.cos(a), prof[i][0] * Math.sin(a), prof[i][1]]);
+    }
+    for(i = 0; i < n; i++){
+      var j = (i + 1) % n, a0 = prof[i][0] < 1e-9, a1 = prof[j][0] < 1e-9;
+      if(a0 && a1) continue;
+      for(k = 0; k < N; k++){
+        var p00 = idx(i, k), p01 = idx(i, k + 1), p10 = idx(j, k), p11 = idx(j, k + 1);
+        if(a0) T.push([p00, p10, p11]);
+        else if(a1) T.push([p00, p10, p01]);
+        else T.push([p00, p10, p11], [p00, p11, p01]);
+      }
+    }
+    var v = 0;
+    T.forEach(function(tr){ var a = V[tr[0]], b = V[tr[1]], c = V[tr[2]]; v += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]); });
+    if(v < 0) T = T.map(function(tr){ return [tr[0], tr[2], tr[1]]; });
+    return {V:V, T:T};
+  }
+
+  /* pin plug and socket plug, both with the head on the bed (w up) */
+  function plugPair(kp){
+    var hh = kp.hh, t = kp.t, g = 2 * kp.gap, dp = kp.dp, bd = kp.bd, Rp = kp.Rp, Rs = kp.Rs, Rh = kp.Rh, ws = hh + t, L = ws + g + dp, N = kp.N;
+    var Rc = Rp + 0.1;
+    var head = [[0, 0], [Rh - 0.5, 0], [Rh, 0.4], [Rh, 0.9], [Rs + 1.8, hh], [Rs, hh]];
+    var pin = head.concat([[Rs, ws], [Rp, ws], [Rp, L - 1.9], [Rp + bd, L - 1.2], [Rp + bd, L - 0.8], [Rp - 0.3, L], [0, L]]);
+    var sock = head.concat([[Rs, ws], [Rc + 0.3, ws], [Rc, ws - 0.3], [Rc, ws - dp + 1.9], [Rc + bd + 0.1, ws - dp + 1.2], [Rc + bd + 0.1, ws - dp + 0.8], [Rc - 0.2, ws - dp], [0, ws - dp]]);
+    var fill = head.concat([[Rs, hh + 0.6], [Rs + 0.12, hh + 0.9], [Rs + 0.12, ws - 0.5], [Rs - 0.2, ws]]);
+    for(var rr = Rs - 0.6; rr > 0.25; rr -= 0.4) fill.push([rr, ws]);
+    fill.push([0, ws]);
+    return {pin:revolve(pin, N), sock:revolve(sock, N), fill:revolve(fill, 72), ws:ws};
+  }
+
+  /* the filler's outer end takes the wall's wood grain so it blends in */
+  function fillerGrain(canon, ws, tex, nax, pos, zc, pOut, dmBox){
+    var V = canon.V.map(function(p){
+      if(p[2] < ws - 1e-6) return p;
+      var a = pos + p[0], z = zc + p[1], sAlong, c;
+      if(nax === 'x'){ sAlong = dmBox - a; c = pOut; } else { sAlong = a; c = dmBox - pOut; }
+      var dep = grainDepth(sAlong + c * 0.37, z, tex);
+      return [p[0], p[1], p[2] - dep];
+    });
+    return {V:V, T:canon.T};
+  }
+
+  function plugPlaced(canon, nax, sgn, pIn, pos, zc, hh){
+    var dir = -sgn, n0 = pIn + sgn * hh, ni = nax === 'x' ? 0 : 1, ai = 1 - ni, flipOrder;
+    var V = canon.V.map(function(p){ var o = [0, 0, 0]; o[ni] = n0 + dir * p[2]; o[ai] = pos + p[0]; o[2] = zc + p[1]; return o; });
+    var T = canon.T;
+    /* mirrored mappings reverse the winding; check with the volume sign */
+    var v = 0;
+    T.forEach(function(tr){ var a = V[tr[0]], b = V[tr[1]], c = V[tr[2]]; v += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]); });
+    if(v < 0) T = T.map(function(tr){ return [tr[0], tr[2], tr[1]]; });
+    return {V:V, T:T};
+  }
+
+  /* ---------- one-piece tray: shared walls become a single divider wall ---------- */
+  function traySegsAuto(rects, s){
+    var out = [], div = [];
+    var R = rects.map(function(b){ return {x0:b.x * s, y0:b.y * s, x1:(b.x + b.w) * s, y1:(b.y + b.h) * s}; });
+    var eps = 1e-6 * s;
+    R.forEach(function(a, i){
+      [['v', a.x0, a.y0, a.y1, -1], ['v', a.x1, a.y0, a.y1, 1], ['h', a.y0, a.x0, a.x1, -1], ['h', a.y1, a.x0, a.x1, 1]].forEach(function(e){
+        var cov = [];
+        R.forEach(function(b, j){
+          if(j === i) return;
+          var lo, hi;
+          if(e[0] === 'v'){
+            if(Math.abs((e[4] < 0 ? b.x1 : b.x0) - e[1]) > eps) return;
+            lo = Math.max(a.y0, b.y0); hi = Math.min(a.y1, b.y1);
+          } else {
+            if(Math.abs((e[4] < 0 ? b.y1 : b.y0) - e[1]) > eps) return;
+            lo = Math.max(a.x0, b.x0); hi = Math.min(a.x1, b.x1);
+          }
+          if(hi - lo > eps){ cov.push([lo, hi]); if(j > i) div.push({o:e[0], c:e[1], a0:lo, a1:hi}); }
+        });
+        cov.sort(function(p, q){ return p[0] - q[0]; });
+        var pos = e[2];
+        cov.forEach(function(iv){
+          if(iv[0] - pos > eps) out.push({o:e[0], c:e[1], a0:pos, a1:iv[0]});
+          pos = Math.max(pos, iv[1]);
+        });
+        if(e[3] - pos > eps) out.push({o:e[0], c:e[1], a0:pos, a1:e[3]});
+      });
+    });
+    return {outer:out, div:div, rects:R};
+  }
+
+  function traySegsGrid(g, s){
+    var cs = g.s * s, out = [], div = [], r, c;
+    var own = function(cc, rr){ return (cc < 0 || rr < 0 || cc >= g.n || rr >= g.m) ? 0 : g.owner[rr * g.n + cc]; };
+    for(r = 0; r < g.m; r++) for(c = 0; c < g.n; c++){
+      var o = own(c, r);
+      if(!o) continue;
+      var L = own(c - 1, r), Rr = own(c + 1, r), U = own(c, r - 1), D = own(c, r + 1);
+      if(!L) out.push({o:'v', c:c * cs, a0:r * cs, a1:(r + 1) * cs});
+      if(!U) out.push({o:'h', c:r * cs, a0:c * cs, a1:(c + 1) * cs});
+      if(!Rr) out.push({o:'v', c:(c + 1) * cs, a0:r * cs, a1:(r + 1) * cs}); else if(Rr !== o) div.push({o:'v', c:(c + 1) * cs, a0:r * cs, a1:(r + 1) * cs});
+      if(!D) out.push({o:'h', c:(r + 1) * cs, a0:c * cs, a1:(c + 1) * cs}); else if(D !== o) div.push({o:'h', c:(r + 1) * cs, a0:c * cs, a1:(c + 1) * cs});
+    }
+    return {outer:out, div:div, own:own, cs:cs};
+  }
+
+  function trayMesh(sg, inside, bounds, t, f, H, r, Dm, tex){
+    var us = filOffsets(r), lx = [bounds[0], bounds[2]], ly = [bounds[1], bounds[3]];
+    var segDist = function(list, px, py){
+      var best = Infinity, k;
+      for(k = 0; k < list.length; k++){
+        var q = list[k], dc, da, a;
+        if(q.o === 'v'){ dc = Math.abs(px - q.c); a = py; } else { dc = Math.abs(py - q.c); a = px; }
+        da = Math.max(q.a0 - a, 0, a - q.a1);
+        var d = Math.max(dc, da);
+        if(d < best) best = d;
+      }
+      return best;
+    };
+    sg.outer.concat(sg.div).forEach(function(q){
+      var tgt = q.o === 'v' ? lx : ly;
+      tgt.push(q.c);
+      us.forEach(function(u){
+        tgt.push(q.c + u, q.c - u, q.c + t - u, q.c - t + u, q.c + t / 2 - u, q.c - t / 2 + u, q.c + t / 2, q.c - t / 2);
+      });
+      (q.o === 'v' ? ly : lx).push(q.a0, q.a1);
+    });
+    var clip = function(v, lo, hi){ return dedupSort(v.filter(function(x){ return x >= lo - 1e-9 && x <= hi + 1e-9; })); };
+    var dist = function(px, py){
+      return Math.min(segDist(sg.outer, px, py), segDist(sg.div, px, py) + t / 2);
+    };
+    return bandMesh(clip(lx, bounds[0], bounds[2]), clip(ly, bounds[1], bounds[3]), dist, inside, t, f, H, r, Dm, tex, null);
+  }
+
+  function trayAuto(boxes, Dm, s, t, f, H, fil, tex){
+    var sg = traySegsAuto(boxes, s), R = sg.rects, minIn = Infinity, bad = null;
+    boxes.forEach(function(b){
+      var iw = b.w * s - 2 * t, id = b.h * s - 2 * t;
+      minIn = Math.min(minIn, iw, id);
+      if((iw < 0.5 || id < 0.5) && !bad) bad = b;
+    });
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    R.forEach(function(q){ x0 = Math.min(x0, q.x0); y0 = Math.min(y0, q.y0); x1 = Math.max(x1, q.x1); y1 = Math.max(y1, q.y1); });
+    var inside = function(px, py){
+      for(var k = 0; k < R.length; k++) if(px > R[k].x0 && px < R[k].x1 && py > R[k].y0 && py < R[k].y1) return true;
+      return false;
+    };
+    if(bad) return {meshes:[], minInner:minIn, bad:bad};
+    return {meshes:[trayMesh(sg, inside, [x0, y0, x1, y1], t, f, H, fil, Dm, tex)], minInner:minIn, bad:null};
+  }
+
+  function trayGrid(g, s, t, f, H, fil, tex){
+    var sg = traySegsGrid(g, s), cs = g.s * s, Dm = g.D * s;
+    if(cs - 2 * t < 0.5) return {error:'The squares are ' + fmt(cs) + ' mm wide, too small for a ' + t + ' mm wall. Use bigger squares or thinner walls.'};
+    var inside = function(px, py){ return !!sg.own(Math.floor(px / cs), Math.floor(py / cs)); };
+    return {meshes:[trayMesh(sg, inside, [0, 0, g.n * cs, g.m * cs], t, f, H, fil, Dm, tex)], minInner:cs - 2 * t, bad:null};
+  }
+
+  function buildSTL(meshes){
+    var n = 0;
+    meshes.forEach(function(m){ n += m.T.length; });
+    var buf = new ArrayBuffer(84 + 50 * n), dv = new DataView(buf);
+    var head = 'Drawer organizer';
+    for(var i = 0; i < head.length; i++) dv.setUint8(i, head.charCodeAt(i));
+    dv.setUint32(80, n, true);
+    var o = 84;
+    meshes.forEach(function(m){
+      m.T.forEach(function(t){
+        var a = m.V[t[0]], b = m.V[t[1]], c = m.V[t[2]];
+        var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+        var vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+        var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        var len = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+        var vals = [nx / len, ny / len, nz / len, a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]];
+        for(var k = 0; k < 12; k++){ dv.setFloat32(o, vals[k], true); o += 4; }
+        dv.setUint16(o, 0, true); o += 2;
+      });
+    });
+    return new Uint8Array(buf);
+  }
+
+  function build3MF(meshes, prefix){
+    var enc = new TextEncoder();
+    var model = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources>';
+    meshes.forEach(function(m, idx){
+      model += '<object id="' + (idx + 1) + '" type="model" name="' + (Array.isArray(prefix) ? prefix[idx] : (prefix || 'Box') + ' ' + (idx + 1)) + '"><mesh><vertices>';
+      m.V.forEach(function(v){ model += '<vertex x="' + v[0].toFixed(3) + '" y="' + v[1].toFixed(3) + '" z="' + v[2].toFixed(3) + '"/>'; });
+      model += '</vertices><triangles>';
+      m.T.forEach(function(t){ model += '<triangle v1="' + t[0] + '" v2="' + t[1] + '" v3="' + t[2] + '"/>'; });
+      model += '</triangles></mesh></object>';
+    });
+    model += '</resources><build>';
+    meshes.forEach(function(m, idx){ model += '<item objectid="' + (idx + 1) + '"/>'; });
+    model += '</build></model>';
+    var types = '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>';
+    var rels = '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>';
+    return zipStore([
+      {name:'[Content_Types].xml', data:enc.encode(types)},
+      {name:'_rels/.rels', data:enc.encode(rels)},
+      {name:'3D/3dmodel.model', data:enc.encode(model)}
+    ]);
+  }
+
+  var crcTable = null;
+  function crc32(u8){
+    if(!crcTable){
+      crcTable = new Uint32Array(256);
+      for(var n = 0; n < 256; n++){
+        var c = n;
+        for(var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        crcTable[n] = c >>> 0;
+      }
+    }
+    var crc = 0xFFFFFFFF;
+    for(var i = 0; i < u8.length; i++) crc = crcTable[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function zipStore(files){
+    var enc = new TextEncoder(), chunks = [], central = [], offset = 0, total = 0;
+    files.forEach(function(f){
+      var name = enc.encode(f.name), data = f.data, crc = crc32(data);
+      var lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+      lh.setUint16(8, 0, true); lh.setUint16(10, 0, true); lh.setUint16(12, 0x5C21, true);
+      lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true);
+      lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+      chunks.push(new Uint8Array(lh.buffer), name, data);
+      var ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+      ch.setUint16(10, 0, true); ch.setUint16(12, 0, true); ch.setUint16(14, 0x5C21, true);
+      ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true);
+      ch.setUint16(28, name.length, true); ch.setUint16(30, 0, true); ch.setUint16(32, 0, true);
+      ch.setUint16(34, 0, true); ch.setUint16(36, 0, true); ch.setUint32(38, 0, true); ch.setUint32(42, offset, true);
+      central.push(new Uint8Array(ch.buffer), name);
+      offset += 30 + name.length + data.length;
+    });
+    var cdSize = 0;
+    central.forEach(function(p){ cdSize += p.length; });
+    var end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(4, 0, true); end.setUint16(6, 0, true);
+    end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, cdSize, true); end.setUint32(16, offset, true); end.setUint16(20, 0, true);
+    var all = chunks.concat(central, [new Uint8Array(end.buffer)]);
+    all.forEach(function(p){ total += p.length; });
+    var out = new Uint8Array(total), pos = 0;
+    all.forEach(function(p){ out.set(p, pos); pos += p.length; });
+    return out;
+  }
+
+  function unitScale(u){
+    var k = String(u || '').trim().toLowerCase();
+    if(k === 'mm') return {s:1, label:'mm'};
+    if(k === 'cm') return {s:10, label:'cm'};
+    if(k === 'm') return {s:1000, label:'m'};
+    if(k === 'in' || k === 'inch' || k === 'inches' || k === '"') return {s:25.4, label:'in'};
+    if(k === 'ft' || k === 'feet') return {s:304.8, label:'ft'};
+    return {s:1, label:k || 'units'};
+  }
+
+  function buildMeshes(boxes, Dm, s, t, f, H, gap, fil, tex, ki){
+    var meshes = [], minIn = Infinity, bad = null;
+    boxes.forEach(function(b, bi){
+      var x0 = b.x * s + gap, x1 = (b.x + b.w) * s - gap;
+      var y0 = Dm - (b.y + b.h) * s + gap, y1 = Dm - b.y * s - gap;
+      var iw = (x1 - x0) - 2 * t, id = (y1 - y0) - 2 * t;
+      minIn = Math.min(minIn, iw, id);
+      if(iw < 0.5 || id < 0.5){ if(!bad) bad = b; return; }
+      meshes.push(binMesh(x0, y0, x1, y1, H, f, t, fil, tex, ki && ki.slots[bi], ki && ki.zs, ki && ki.dimples[bi]));
+    });
+    return {meshes:meshes, minInner:minIn, bad:bad};
+  }
+
+  /* ---------- polyomino bins (grid designer export) ---------- */
+  function polyMesh(cells, cs, gap, t, f, H, Dm, r, tex, slots, zs, dimples){
+    var P = {}, c0 = 1e9, c1 = -1e9, r0 = 1e9, r1 = -1e9;
+    cells.forEach(function(p){
+      P[p[0] + ',' + p[1]] = 1;
+      c0 = Math.min(c0, p[0]); c1 = Math.max(c1, p[0]); r0 = Math.min(r0, p[1]); r1 = Math.max(r1, p[1]);
+    });
+    var comp = [], rr, c;
+    for(rr = r0 - 1; rr <= r1 + 1; rr++) for(c = c0 - 1; c <= c1 + 1; c++){
+      if(!P[c + ',' + rr]) comp.push([c * cs, rr * cs, (c + 1) * cs, (rr + 1) * cs]);
+    }
+    var ds = [];
+    filOffsets(r).forEach(function(u){ ds.push(gap + u, -(gap + u), gap + t - u, -(gap + t - u)); });
+    var pk = null, extraX = [], extraY = [];
+    if(slots && slots.length){
+      pk = {zs:0, rects:[], dimples:[], holes:toPlanHoles(slots, Dm)};
+      pk.holes.forEach(function(h){
+        if(h.nax === 'x'){ extraY.push(h.pos - h.S / 2, h.pos + h.S / 2); extraX.push(h.pOut, h.pIn); }
+        else { extraX.push(h.pos - h.S / 2, h.pos + h.S / 2); extraY.push(h.pOut, h.pIn); }
+      });
+    }
+    var lines = function(a0, a1, extra){
+      var v = [a0 * cs, (a1 + 1) * cs].concat(extra);
+      for(var i = a0; i <= a1 + 1; i++) ds.forEach(function(d){ v.push(i * cs + d); });
+      var lo = a0 * cs - 1e-9, hi = (a1 + 1) * cs + 1e-9;
+      return dedupSort(v.filter(function(x){ return x >= lo && x <= hi; }));
+    };
+    var dist = function(px, py){
+      var d = Infinity, k;
+      for(k = 0; k < comp.length; k++){
+        var q = comp[k];
+        var dx = Math.max(q[0] - px, 0, px - q[2]), dy = Math.max(q[1] - py, 0, py - q[3]);
+        var dd = Math.max(dx, dy);
+        if(dd < d) d = dd;
+      }
+      return d - gap;
+    };
+    var inside = function(px, py){ return !!P[Math.floor(px / cs) + ',' + Math.floor(py / cs)]; };
+    var bm2 = bandMesh(lines(c0, c1, extraX), lines(r0, r1, extraY), dist, inside, t, f, H, r, Dm, tex, pk);
+    return (slots && slots.length) ? carveHoles(bm2, slots, t) : bm2;
+  }
+
+  function boxStats(g, id){
+    var cells = g.boxes[id].cells, c0 = 1e9, c1 = -1e9, r0 = 1e9, r1 = -1e9;
+    cells.forEach(function(i){
+      var c = i % g.n, r = Math.floor(i / g.n);
+      c0 = Math.min(c0, c); c1 = Math.max(c1, c); r0 = Math.min(r0, r); r1 = Math.max(r1, r);
+    });
+    var bw = c1 - c0 + 1, bh = r1 - r0 + 1;
+    return {c0:c0, c1:c1, r0:r0, r1:r1, bw:bw, bh:bh, rect:cells.length === bw * bh, n:cells.length};
+  }
+
+  function gridMeshes(g, s, t, f, H, gap, fil, tex, ki){
+    var cs = g.s * s, Dm = g.D * s, meshes = [], minIn = Infinity;
+    if(cs - 2 * (gap + t) < 0.5){
+      return {error:'The squares are ' + fmt(cs) + ' mm wide, too small for a ' + t + ' mm wall and ' + gap + ' mm gap. Use bigger squares or thinner walls.'};
+    }
+    Object.keys(g.boxes).map(Number).sort(function(p, q){ return p - q; }).forEach(function(id){
+      var st = boxStats(g, id);
+      if(st.rect){
+        var x0 = st.c0 * cs + gap, x1 = (st.c1 + 1) * cs - gap;
+        var y0 = Dm - (st.r1 + 1) * cs + gap, y1 = Dm - st.r0 * cs - gap;
+        minIn = Math.min(minIn, (x1 - x0) - 2 * t, (y1 - y0) - 2 * t);
+        meshes.push(binMesh(x0, y0, x1, y1, H, f, t, fil, tex, ki && ki.slots[id], ki && ki.zs, ki && ki.dimples[id]));
+      } else {
+        minIn = Math.min(minIn, cs - 2 * (gap + t));
+        var cells = g.boxes[id].cells.map(function(i){ return [i % g.n, Math.floor(i / g.n)]; });
+        meshes.push(polyMesh(cells, cs, gap, t, f, H, Dm, fil, tex, ki && ki.slots[id], ki && ki.zs, ki && ki.dimples[id]));
+      }
+    });
+    return {meshes:meshes, minInner:minIn};
+  }
+
+  /* ---------- lids with pixel-font labels ---------- */
+  var GLYPHS = {
+    ' ':[0,0,0,0,0,0,0],
+    A:[14,17,17,31,17,17,17], B:[30,17,17,30,17,17,30], C:[14,17,16,16,16,17,14], D:[30,17,17,17,17,17,30],
+    E:[31,16,16,30,16,16,31], F:[31,16,16,30,16,16,16], G:[14,17,16,23,17,17,15], H:[17,17,17,31,17,17,17],
+    I:[14,4,4,4,4,4,14], J:[7,2,2,2,2,18,12], K:[17,18,20,24,20,18,17], L:[16,16,16,16,16,16,31],
+    M:[17,27,21,21,17,17,17], N:[17,17,25,21,19,17,17], O:[14,17,17,17,17,17,14], P:[30,17,17,30,16,16,16],
+    Q:[14,17,17,17,21,18,13], R:[30,17,17,30,20,18,17], S:[15,16,16,14,1,1,30], T:[31,4,4,4,4,4,4],
+    U:[17,17,17,17,17,17,14], V:[17,17,17,17,17,10,4], W:[17,17,17,21,21,21,10], X:[17,17,10,4,10,17,17],
+    Y:[17,17,17,10,4,4,4], Z:[31,1,2,4,8,16,31],
+    '0':[14,17,19,21,25,17,14], '1':[4,12,4,4,4,4,14], '2':[14,17,1,2,4,8,31], '3':[31,2,4,2,1,17,14],
+    '4':[2,6,10,18,31,2,2], '5':[31,16,30,1,1,17,14], '6':[6,8,16,30,17,17,14], '7':[31,1,2,4,8,8,8],
+    '8':[14,17,17,14,17,17,14], '9':[14,17,17,15,1,2,12],
+    '-':[0,0,0,31,0,0,0], '.':[0,0,0,0,0,12,12], '/':[1,1,2,4,8,16,16]
+  };
+
+  function cleanLabel(str){
+    var out = '';
+    String(str || '').toUpperCase().split('').forEach(function(ch){ if(GLYPHS[ch]) out += ch; });
+    return out.replace(/\s+/g, ' ').trim();
+  }
+
+  var GLYPH_BITS = {};
+  function glyphBits(ch){
+    if(GLYPH_BITS[ch]) return GLYPH_BITS[ch];
+    var g = GLYPHS[ch], b = [], v, u;
+    for(v = 0; v < 7; v++){ b[v] = []; for(u = 0; u < 5; u++) b[v][u] = (g[v] >> (4 - u)) & 1; }
+    /* join pixels that touch only at a corner, so the printed mesh has no pinched edges */
+    var changed = true, guard = 0;
+    while(changed && guard++ < 10){
+      changed = false;
+      for(v = 0; v < 6; v++) for(u = 0; u < 4; u++){
+        var a = b[v][u], c = b[v][u + 1], d = b[v + 1][u], e = b[v + 1][u + 1];
+        if(a && e && !c && !d){ b[v][u + 1] = 1; changed = true; }
+        else if(c && d && !a && !e){ b[v][u] = 1; changed = true; }
+      }
+    }
+    GLYPH_BITS[ch] = b;
+    return b;
+  }
+
+  function textOn(chars, u, v){
+    var ci = Math.floor(u / 6), w = u % 6;
+    if(ci < 0 || ci >= chars.length || w > 4 || v < 0 || v > 6) return false;
+    return !!glyphBits(chars[ci])[v][w];
+  }
+
+  function slabMesh(xs, ys, lo, hi, zs, Dm){
+    var nx = xs.length - 1, ny = ys.length - 1, V = [], T = [], vid = {}, a, b, k;
+    var vtx = function(i, j, lv){
+      var key = i + ',' + j + ',' + lv;
+      if(vid[key] === undefined){ vid[key] = V.length; V.push([xs[i], Dm - ys[j], zs[lv]]); }
+      return vid[key];
+    };
+    var quad = function(A, B, C, D){ T.push([A, C, B], [A, D, C]); };
+    var occ = function(i, j, lv){ return i >= 0 && j >= 0 && i < nx && j < ny && lo[i][j] <= lv && lv < hi[i][j]; };
+    for(a = 0; a < nx; a++) for(b = 0; b < ny; b++){
+      if(hi[a][b] <= lo[a][b]) continue;
+      var l = lo[a][b], h = hi[a][b];
+      quad(vtx(a, b, l), vtx(a, b + 1, l), vtx(a + 1, b + 1, l), vtx(a + 1, b, l));
+      quad(vtx(a, b, h), vtx(a + 1, b, h), vtx(a + 1, b + 1, h), vtx(a, b + 1, h));
+      for(k = l; k < h; k++){
+        if(!occ(a - 1, b, k)) quad(vtx(a, b, k), vtx(a, b, k + 1), vtx(a, b + 1, k + 1), vtx(a, b + 1, k));
+        if(!occ(a + 1, b, k)) quad(vtx(a + 1, b, k), vtx(a + 1, b + 1, k), vtx(a + 1, b + 1, k + 1), vtx(a + 1, b, k + 1));
+        if(!occ(a, b - 1, k)) quad(vtx(a, b, k), vtx(a + 1, b, k), vtx(a + 1, b, k + 1), vtx(a, b, k + 1));
+        if(!occ(a, b + 1, k)) quad(vtx(a, b + 1, k), vtx(a, b + 1, k + 1), vtx(a + 1, b + 1, k + 1), vtx(a + 1, b + 1, k));
+      }
+    }
+    return {V:V, T:T};
+  }
+
+  function rectShape(x0, y0, x1, y1){
+    var shp = {
+      xl:[x0, x1], yl:[y0, y1], textRect:{x0:x0, y0:y0, x1:x1, y1:y1}, bbox:{x0:x0, y0:y0, x1:x1, y1:y1}, isRect:true, ax:'v',
+      query:function(px, py){
+        if(px <= x0 || px >= x1 || py <= y0 || py >= y1) return -1;
+        var dv = Math.min(px - x0, x1 - px), dh = Math.min(py - y0, y1 - py);
+        shp.ax = dv <= dh ? 'v' : 'h';
+        return Math.min(dv, dh);
+      }
+    };
+    return shp;
+  }
+
+  function polyShape(cells, cs, mirror){
+    var c0 = 1e9, c1 = -1e9, r0 = 1e9, r1 = -1e9;
+    cells.forEach(function(p){ c0 = Math.min(c0, p[0]); c1 = Math.max(c1, p[0]); r0 = Math.min(r0, p[1]); r1 = Math.max(r1, p[1]); });
+    var P = {}, i, j;
+    cells.forEach(function(p){ P[(mirror ? c0 + c1 - p[0] : p[0]) + ',' + p[1]] = 1; });
+    var comp = [];
+    for(j = r0 - 1; j <= r1 + 1; j++) for(i = c0 - 1; i <= c1 + 1; i++){
+      if(!P[i + ',' + j]) comp.push([i * cs, j * cs, (i + 1) * cs, (j + 1) * cs]);
+    }
+    var xl = [], yl = [];
+    for(i = c0; i <= c1 + 1; i++) xl.push(i * cs);
+    for(j = r0; j <= r1 + 1; j++) yl.push(j * cs);
+    var W = c1 - c0 + 1, Hh = r1 - r0 + 1, S = [];
+    for(j = 0; j <= Hh; j++){ S[j] = []; for(i = 0; i <= W; i++) S[j][i] = 0; }
+    for(j = 0; j < Hh; j++) for(i = 0; i < W; i++) S[j + 1][i + 1] = S[j][i + 1] + S[j + 1][i] - S[j][i] + (P[(i + c0) + ',' + (j + r0)] ? 1 : 0);
+    var best = null, bestA = 0;
+    for(var ra = 0; ra < Hh; ra++) for(var rb = ra + 1; rb <= Hh; rb++) for(var ca = 0; ca < W; ca++) for(var cb = ca + 1; cb <= W; cb++){
+      var area = (rb - ra) * (cb - ca);
+      if(area > bestA && S[rb][cb] - S[ra][cb] - S[rb][ca] + S[ra][ca] === area){ bestA = area; best = {x0:(c0 + ca) * cs, y0:(r0 + ra) * cs, x1:(c0 + cb) * cs, y1:(r0 + rb) * cs}; }
+    }
+    var shp = {
+      xl:xl, yl:yl, textRect:best, isRect:false, ax:'v',
+      bbox:{x0:c0 * cs, y0:r0 * cs, x1:(c1 + 1) * cs, y1:(r1 + 1) * cs},
+      query:function(px, py){
+        if(!P[Math.floor(px / cs) + ',' + Math.floor(py / cs)]) return -1;
+        var d = Infinity, ax = 'v';
+        for(var k = 0; k < comp.length; k++){
+          var q = comp[k];
+          var dx = Math.max(q[0] - px, 0, px - q[2]), dy = Math.max(q[1] - py, 0, py - q[3]);
+          var dd = Math.max(dx, dy);
+          if(dd < d){ d = dd; ax = dx >= dy ? 'v' : 'h'; }
+        }
+        shp.ax = ax;
+        return d;
+      }
+    };
+    return shp;
+  }
+
+  function lidMesh(shape, o, Dm){
+    var gap = o.gap, ringIn = gap + o.t + o.fit, ringOut = ringIn + o.lipW;
+    var bump = (o.lip && o.bump > 0) ? o.bump : 0, bh = o.fit + bump, bumpLen = 6, bz = Math.max(0.6, o.lipH * 0.65);
+    var ds = [gap];
+    if(o.lip) ds.push(ringIn, ringOut);
+    if(bump) ds.push(ringIn - bh);
+    var chars = [], tx = null, skipped = false, openSkipped = false, i, cut = null;
+    String(o.label || '').split('').forEach(function(ch){ if(GLYPHS[ch]) chars.push(ch); });
+
+    /* finger hole or edge notch: reserve space at one end of the longest free area */
+    var TR = shape.textRect ? {x0:shape.textRect.x0, y0:shape.textRect.y0, x1:shape.textRect.x1, y1:shape.textRect.y1} : null;
+    if(o.open && o.open !== 'none'){
+      if(TR){
+        var mIn = (o.lip ? ringOut : gap) + 0.8, r = o.hd / 2;
+        var Ri = {x0:TR.x0 + mIn, y0:TR.y0 + mIn, x1:TR.x1 - mIn, y1:TR.y1 - mIn};
+        var rw = Ri.x1 - Ri.x0, rh = Ri.y1 - Ri.y0, alongX = rw >= rh;
+        var len = alongX ? rw : rh, cross = alongX ? rh : rw, need = chars.length ? 2 * r + 1.6 + 16 : 2 * r;
+        if(o.open === 'notch' && shape.isRect){
+          cut = alongX ? {cx:TR.x1, cy:(TR.y0 + TR.y1) / 2, r:r} : {cx:(TR.x0 + TR.x1) / 2, cy:TR.y1, r:r};
+          if(alongX) TR.x1 = cut.cx - r - 1.5 + mIn; else TR.y1 = cut.cy - r - 1.5 + mIn;
+        } else if(cross >= 2 * r && len >= need){
+          cut = alongX ? {cx:Ri.x1 - r, cy:(Ri.y0 + Ri.y1) / 2, r:r} : {cx:(Ri.x0 + Ri.x1) / 2, cy:Ri.y1 - r, r:r};
+          if(alongX) TR.x1 = cut.cx - r - 0.8 + mIn; else TR.y1 = cut.cy - r - 0.8 + mIn;
+        } else openSkipped = true;
+      } else openSkipped = true;
+    }
+
+    if(chars.length && TR){
+      var m = (o.lip ? ringOut : gap) + 0.8;
+      var aw = TR.x1 - TR.x0 - 2 * m, ah = TR.y1 - TR.y0 - 2 * m, cols = chars.length * 6 - 1;
+      if(aw > 0 && ah > 0){
+        var ph = Math.min(aw / cols, ah / 7), pv = Math.min(aw / 7, ah / cols);
+        var vertical = pv > ph * 1.0001, p = Math.min(vertical ? pv : ph, 1.6);
+        if(p >= 0.5){
+          var bw = (vertical ? 7 : cols) * p, bhh = (vertical ? cols : 7) * p;
+          tx = {p:p, vertical:vertical, cols:cols, bw:bw, bh:bhh, chars:chars,
+                x0:(TR.x0 + TR.x1) / 2 - bw / 2, y0:(TR.y0 + TR.y1) / 2 - bhh / 2};
+        } else skipped = true;
+      } else skipped = true;
+    } else if(chars.length) skipped = true;
+
+    var bb = shape.bbox, cxs = [], cys = [];
+    var lcx = (bb.x0 + bb.x1) / 2;
+    var notches = (o.notchF || []).map(function(q){
+      return o.lip ? [2 * lcx - q[2], Dm - q[3], 2 * lcx - q[0], Dm - q[1]] : [q[0], Dm - q[3], q[2], Dm - q[1]];
+    });
+    if(bump){
+      var nbx = Math.max(1, Math.round((bb.x1 - bb.x0) / 40)), nby = Math.max(1, Math.round((bb.y1 - bb.y0) / 40));
+      for(i = 0; i < nbx; i++) cxs.push(bb.x0 + (i + 0.5) * (bb.x1 - bb.x0) / nbx);
+      for(i = 0; i < nby; i++) cys.push(bb.y0 + (i + 0.5) * (bb.y1 - bb.y0) / nby);
+    }
+    var nearAny = function(v, list){
+      for(var k = 0; k < list.length; k++) if(Math.abs(v - list[k]) < bumpLen / 2) return true;
+      return false;
+    };
+
+    var build = function(base, extra){
+      var lo = Math.min.apply(null, base), hi = Math.max.apply(null, base), v = [];
+      base.forEach(function(b){ v.push(b); ds.forEach(function(d){ v.push(b + d, b - d); }); });
+      extra.forEach(function(x){ v.push(x); });
+      v = v.filter(function(x){ return x >= lo - 1e-9 && x <= hi + 1e-9; }).sort(function(a, b){ return a - b; });
+      var out = [];
+      v.forEach(function(x){ if(!out.length || x - out[out.length - 1] > 1e-6) out.push(x); });
+      return out;
+    };
+    var ex = [], ey = [];
+    if(tx){
+      var nxp = tx.vertical ? 7 : tx.cols, nyp = tx.vertical ? tx.cols : 7;
+      for(i = 0; i <= nxp; i++) ex.push(tx.x0 + i * tx.p);
+      for(i = 0; i <= nyp; i++) ey.push(tx.y0 + i * tx.p);
+    }
+    if(bump){
+      cxs.forEach(function(c){ ex.push(c - bumpLen / 2, c + bumpLen / 2); });
+      cys.forEach(function(c){ ey.push(c - bumpLen / 2, c + bumpLen / 2); });
+    }
+    notches.forEach(function(q){ ex.push(q[0], q[2]); ey.push(q[1], q[3]); });
+    if(cut){
+      for(var gx = cut.cx - cut.r; gx <= cut.cx + cut.r + 1e-9; gx += 0.5) ex.push(gx);
+      for(var gy = cut.cy - cut.r; gy <= cut.cy + cut.r + 1e-9; gy += 0.5) ey.push(gy);
+      ex.push(cut.cx + cut.r); ey.push(cut.cy + cut.r);
+    }
+    var xs = build(shape.xl, ex), ys = build(shape.yl, ey);
+
+    var zv = [0, o.lt];
+    if(o.lip) zv.push(o.lt + o.lipH);
+    if(bump) zv.push(o.lt + bz);
+    if(tx){
+      if(o.lip) zv.push(o.td);
+      else if(o.engrave) zv.push(o.lt - o.td);
+      else zv.push(o.lt + o.td);
+    }
+    zv.sort(function(a, b){ return a - b; });
+    var zs = [];
+    zv.forEach(function(z){ if(!zs.length || z - zs[zs.length - 1] > 1e-9) zs.push(z); });
+    var lvl = function(z){ for(var k = 0; k < zs.length; k++) if(Math.abs(zs[k] - z) < 1e-9) return k; return 0; };
+
+    var pix = function(px, py){
+      var gx = (px - tx.x0) / tx.p, gy = (py - tx.y0) / tx.p;
+      if(gx < 0 || gy < 0 || gx >= tx.bw / tx.p || gy >= tx.bh / tx.p) return false;
+      var u, v;
+      if(!tx.vertical){ u = Math.floor(gx); v = Math.floor(gy); if(o.lip) u = tx.cols - 1 - u; }
+      else { v = Math.floor(gx); u = tx.cols - 1 - Math.floor(gy); if(o.lip) v = 6 - v; }
+      return textOn(tx.chars, u, v);
+    };
+
+    var nx = xs.length - 1, ny = ys.length - 1, lo = [], hi = [], a, b;
+    for(a = 0; a < nx; a++){
+      lo[a] = []; hi[a] = [];
+      for(b = 0; b < ny; b++){
+        var px = (xs[a] + xs[a + 1]) / 2, py = (ys[b] + ys[b + 1]) / 2;
+        var d = shape.query(px, py), l = 0, h = 0;
+        if(d >= gap - 1e-9){
+          h = lvl(o.lt);
+          var inNotch = false;
+          for(var nq = 0; nq < notches.length; nq++){
+            var qq = notches[nq];
+            if(px > qq[0] && px < qq[2] && py > qq[1] && py < qq[3]){ inNotch = true; break; }
+          }
+          if(inNotch){
+            h = 0;
+          } else if(cut && (px - cut.cx) * (px - cut.cx) + (py - cut.cy) * (py - cut.cy) < cut.r * cut.r){
+            h = 0;
+          } else if(o.lip && d >= ringIn - 1e-9 && d < ringOut - 1e-9){
+            h = lvl(o.lt + o.lipH);
+          } else if(bump && d >= ringIn - bh - 1e-9 && d < ringIn - 1e-9 && (shape.ax === 'v' ? nearAny(py, cys) : nearAny(px, cxs))){
+            h = lvl(o.lt + bz);
+          } else if(tx && pix(px, py)){
+            if(o.lip) l = lvl(o.td);
+            else if(o.engrave) h = lvl(o.lt - o.td);
+            else h = lvl(o.lt + o.td);
+          }
+        }
+        lo[a][b] = l; hi[a][b] = h;
+      }
+    }
+    return {mesh:slabMesh(xs, ys, lo, hi, zs, Dm), skipped:skipped, openSkipped:openSkipped};
+  }
+
+  function lidOptions(){
+    var style = $('lidStyle').value, lt = parseFloat($('lidT').value), td = parseFloat($('lidTd').value);
+    var lh = parseFloat($('lidLip').value), fit = parseFloat($('lidFit').value);
+    if(!(lt > 0) || !(td > 0)) return {error:'Lid thickness and text depth must be above zero.'};
+    var o = {lip:style === 'lip', engrave:style !== 'flat-raised', lt:lt, td:td,
+             lipH:lh > 0 ? lh : 2, fit:fit >= 0 ? fit : 0.25, lipW:1.2, blank:$('lidBlank').value,
+             open:$('lidOpen').value, hd:parseFloat($('lidHd').value), bump:($('lidBumpOn').checked && style === 'lip') ? parseFloat($('lidBump').value) : 0};
+    if(o.open !== 'none' && !(o.hd >= 4 && o.hd <= 30)) return {error:'The finger opening should be between 4 and 30 mm.'};
+    if(o.bump && !(o.bump >= 0.05 && o.bump <= 0.4)) return {error:'The snap bump should be between 0.05 and 0.4 mm.'};
+    if(!o.bump) o.bump = 0;
+    if(o.engrave && td > lt - 0.6) return {error:'Text depth must leave at least 0.6 mm of lid. Lower the depth or thicken the lid.'};
+    return o;
+  }
+
+  function lidLabel(own, blank, size, num){
+    var l = cleanLabel(own);
+    if(l) return l;
+    if(blank === 'size') return cleanLabel(size);
+    if(blank === 'number') return String(num);
+    return '';
+  }
+
+  function autoLids(c, s, t, gap, o){
+    var meshes = [], skipped = 0, openSkipped = 0, Dm = c.H * s;
+    c.all.forEach(function(b, i){
+      var label = lidLabel(b.label, o.blank, fmt(b.w) + 'x' + fmt(b.h), i + 1);
+      var r = lidMesh(rectShape(b.x * s, b.y * s, (b.x + b.w) * s, (b.y + b.h) * s), Object.assign({gap:gap, t:t, label:label, notchF:o.cuts && o.cuts[i]}, o), Dm);
+      meshes.push(r.mesh);
+      if(r.skipped) skipped++;
+      if(r.openSkipped) openSkipped++;
+    });
+    return {meshes:meshes, skipped:skipped, openSkipped:openSkipped};
+  }
+
+  function gridLids(g, s, t, gap, o){
+    var meshes = [], skipped = 0, openSkipped = 0, cs = g.s * s, Dm = g.D * s, num = 0;
+    Object.keys(g.boxes).map(Number).sort(function(p, q){ return p - q; }).forEach(function(id){
+      num++;
+      var st = boxStats(g, id), shape, label;
+      if(st.rect){
+        shape = rectShape(st.c0 * cs, st.r0 * cs, (st.c1 + 1) * cs, (st.r1 + 1) * cs);
+        label = lidLabel(g.boxes[id].label, o.blank, fmt(st.bw * g.s) + 'x' + fmt(st.bh * g.s), num);
+      } else {
+        var cells = g.boxes[id].cells.map(function(i){ return [i % g.n, Math.floor(i / g.n)]; });
+        shape = polyShape(cells, cs, o.lip);
+        label = lidLabel(g.boxes[id].label, o.blank === 'size' ? 'number' : o.blank, '', num);
+      }
+      var r = lidMesh(shape, Object.assign({gap:gap, t:t, label:label, notchF:o.cuts && o.cuts[id]}, o), Dm);
+      meshes.push(r.mesh);
+      if(r.skipped) skipped++;
+      if(r.openSkipped) openSkipped++;
+    });
+    return {meshes:meshes, skipped:skipped, openSkipped:openSkipped};
+  }
+
+  function setLabel(){
+    var raw = $('lblText').value, text = cleanLabel(raw), n = 0;
+    if(appMode === 'grid'){
+      if(!grid || !grid.selBox) return;
+      grid.boxes[grid.selBox].label = text;
+      n = 1;
+      drawGrid();
+    } else {
+      var sel = selList();
+      if(!sel.length) return;
+      pushUndo();
+      sel.forEach(function(b){ b.label = text; });
+      n = sel.length;
+      draw();
+    }
+    $('lblText').value = text;
+    $('expMsg').textContent = n + (n > 1 ? ' boxes' : ' box') + (text ? ' labeled "' + text + '".' : ' label cleared.') +
+      (raw.trim().length !== text.length ? ' Only A-Z, 0-9, space, - . / are supported.' : '');
+  }
+
+  function setupLabels(){
+    $('lblSet').addEventListener('click', setLabel);
+    $('lblText').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); setLabel(); } });
+    $('lidOn').addEventListener('change', function(){ $('lidOpts').hidden = !$('lidOn').checked; });
+    function syncJoin(){ $('keyOpts').hidden = !$('xkey').checked || $('xjoin').checked; $('xkey').disabled = $('xjoin').checked; }
+    $('xkey').addEventListener('change', syncJoin);
+    $('xjoin').addEventListener('change', syncJoin);
+    $('xwood').addEventListener('change', function(){ $('xgrain').disabled = !$('xwood').checked; $('xwoodD').disabled = !$('xwood').checked; });
+    $('lidStyle').addEventListener('change', function(){
+      var lip = $('lidStyle').value === 'lip';
+      $('lidLipRow').hidden = !lip; $('lidBumpRow').hidden = !lip;
+    });
+  }
+
+  /* ---------- finished model, print plates, 3D preview ---------- */
+  var plan = null, plateSel = 0, viewer = null, lastSig = '', prevTimer = null;
+
+  function meshBounds(m){
+    var b = {x0:1e9, y0:1e9, z0:1e9, x1:-1e9, y1:-1e9, z1:-1e9};
+    m.V.forEach(function(v){
+      if(v[0] < b.x0) b.x0 = v[0]; if(v[0] > b.x1) b.x1 = v[0];
+      if(v[1] < b.y0) b.y0 = v[1]; if(v[1] > b.y1) b.y1 = v[1];
+      if(v[2] < b.z0) b.z0 = v[2]; if(v[2] > b.z1) b.z1 = v[2];
+    });
+    return b;
+  }
+
+  function xformMesh(m, fn){ return {V:m.V.map(fn), T:m.T}; }
+
+  function hslRgb(h, s, l){
+    h = (h % 360) / 360;
+    var q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+    var f = function(t){
+      if(t < 0) t += 1; if(t > 1) t -= 1;
+      if(t < 1 / 6) return p + (q - p) * 6 * t;
+      if(t < 1 / 2) return q;
+      if(t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    };
+    return [f(h + 1 / 3), f(h), f(h - 1 / 3)];
+  }
+
+  function buildModel(){
+    var isGrid = appMode === 'grid';
+    if(isGrid ? (!grid || !Object.keys(grid.boxes).length) : (!cur || !cur.all.length)){
+      return {error:isGrid ? 'Make at least one box first.' : 'Generate a layout first.'};
+    }
+    var dom = isGrid ? {W:grid.W, H:grid.D, unit:grid.unit} : cur;
+    var t = parseFloat($('xwall').value), f = parseFloat($('xfloor').value);
+    var H = parseFloat($('xh').value), gap = parseFloat($('xgap').value);
+    if(isNaN(gap) || gap < 0) gap = 0;
+    if(!(t > 0) || !(f > 0) || !(H > f)) return {error:'Wall and floor must be above zero, and the height must be taller than the floor.'};
+    var us = unitScale(dom.unit), manual = parseFloat($('xscale').value);
+    var s = manual > 0 ? manual : us.s;
+    var fil = parseFloat($('xfil').value);
+    if(!(fil > 0)) fil = 0;
+    var filMax = Math.min(t / 2, (H - f) / 2), filClamped = fil > filMax + 1e-9;
+    if(filClamped) fil = filMax;
+    var tex = null, wd = parseFloat($('xwoodD').value), gr = GRAINS[$('xgrain').value] || GRAINS.oak;
+    if($('xwood').checked && wd > 0) tex = {depth:Math.min(wd * gr.mul, t * 0.35), ds:3, dz:0.4, g:gr};
+    var joinOn = $('xjoin').checked, keyOn = $('xkey').checked && !joinOn, kp = null, keys = [], ki = null, zcKey = 0;
+    if(keyOn){
+      var clr = parseFloat($('xkeyClr').value);
+      if(!(clr >= 0)) clr = 0.15;
+      if(t < 1.6) return {error:'Snap pins need walls at least 1.6 mm thick. Raise the wall or turn the pins off.'};
+      var snap = parseFloat($('xkeySnap').value);
+      if(!(snap >= 0.05 && snap <= 0.5)) snap = 0.3;
+      kp = keyParams(t, gap, clr, snap);
+      var spc = parseFloat($('xkeySp').value);
+      if(!(spc >= 10)) spc = 120;
+      var dm0 = isGrid ? grid.D * s : cur.H * s;
+      var segs = isGrid ? segsGrid(grid, s) : segsAuto(cur.all, s, dm0);
+      keys = placeKeys(segs, kp, spc);
+      zcKey = (f + H) / 2;
+      if(keys.length && (H - f) < kp.S + 2 * fil + 4) return {error:'The box is too short for snap pins (needs about ' + fmt(kp.S + 2 * fil + 4 + f) + ' mm). Raise the height or turn the pins off.'};
+      ki = {slots:holeGeom(keys, kp, zcKey), zs:0, dimples:{}};
+    }
+    var built = joinOn ? (isGrid ? trayGrid(grid, s, t, f, H, fil, tex) : trayAuto(cur.all, cur.H * s, s, t, f, H, fil, tex))
+      : (isGrid ? gridMeshes(grid, s, t, f, H, gap, fil, tex, ki) : buildMeshes(cur.all, cur.H * s, s, t, f, H, gap, fil, tex, ki));
+    if(built.error) return {error:built.error};
+    if(built.bad){
+      return {error:'The ' + fmt(built.bad.w) + '×' + fmt(built.bad.h) + ' ' + dom.unit + ' box is too small for a ' + t + ' mm wall (it would be under 0.5 mm inside). Lower the wall, lower the gap, or combine boxes.'};
+    }
+    var names = [], hues = [], labels = [];
+    if(isGrid){
+      Object.keys(grid.boxes).map(Number).sort(function(p, q){ return p - q; }).forEach(function(id, i){
+        var lb = grid.boxes[id].label || '';
+        labels.push(lb); hues.push(hueOf(id)); names.push('Box ' + (i + 1) + (lb ? ' ' + lb : ''));
+      });
+    } else {
+      cur.all.forEach(function(b, i){
+        var lb = b.label || '';
+        labels.push(lb); hues.push(b.kind === 'req' ? HUES[b.ri % HUES.length] : GEN_HUE); names.push('Box ' + (i + 1) + (lb ? ' ' + lb : ''));
+      });
+    }
+    var sectionCount = names.length;
+    if(joinOn){ names = ['One-piece tray (' + sectionCount + ' sections)']; hues = [GEN_HUE]; }
+    var model = {joinOn:joinOn, keys:[],  wood:!!tex, fil:fil, filClamped:filClamped, filMax:filMax, isGrid:isGrid, dom:dom, us:us, manual:manual, s:s, t:t, f:f, H:H, gap:gap, minInner:built.minInner,
+                 boxes:built.meshes.map(function(m, i){ return {mesh:m, name:names[i], hue:hues[i]}; }), lids:[], lo:null, skipped:0};
+    if(keys.length){
+      var pair = plugPair(kp);
+      var plugMode = $('xplugs').value;
+      var dmOf = function(id){
+        if(!isGrid){ var b = cur.all[id]; return 2 * cur.H * s - (2 * b.y + b.h) * s; }
+        var st = boxStats(grid, id), cs2 = grid.s * s, Dg = grid.D * s;
+        return st.rect ? 2 * Dg - (st.r1 + 1 + st.r0) * cs2 : Dg;
+      };
+      keys.forEach(function(k, i){
+        var v = k.orient === 'v', nax = v ? 'x' : 'y';
+        var pA = k.c - kp.gap - kp.t, pB = k.c + kp.gap + kp.t;
+        if(plugMode !== 'fill'){
+          model.keys.push({name:'Pin ' + (i + 1), mesh:pair.pin, placed:plugPlaced(pair.pin, nax, -1, pA, k.pos, zcKey, kp.hh), hue:38});
+          model.keys.push({name:'Socket ' + (i + 1), mesh:pair.sock, placed:plugPlaced(pair.sock, nax, 1, pB, k.pos, zcKey, kp.hh), hue:38});
+        }
+        if(plugMode !== 'pins'){
+          var fa = pair.fill, fb = pair.fill;
+          if(tex){
+            fa = fillerGrain(pair.fill, pair.ws, tex, nax, k.pos, zcKey, k.c - kp.gap, dmOf(k.A));
+            fb = fillerGrain(pair.fill, pair.ws, tex, nax, k.pos, zcKey, k.c + kp.gap, dmOf(k.B));
+          }
+          model.keys.push({name:'Filler ' + (i + 1) + 'a', mesh:fa, placed:plugPlaced(fa, nax, -1, pA, k.pos, zcKey, kp.hh), hue:200});
+          model.keys.push({name:'Filler ' + (i + 1) + 'b', mesh:fb, placed:plugPlaced(fb, nax, 1, pB, k.pos, zcKey, kp.hh), hue:200});
+        }
+      });
+    }
+    model.keyOn = keyOn; model.pinCount = keys.length; model.plugMode = keyOn ? $('xplugs').value : 'pins'; model.sectionCount = sectionCount;
+    if($('lidOn').checked){
+      var lo = lidOptions();
+      if(lo.error) return {error:lo.error};
+      lo.lipW = Math.max(1.2, t * 0.6);
+      if(lo.lip && built.minInner < 2 * (lo.fit + lo.lipW) + 0.5){
+        return {error:'The smallest box is ' + fmt(built.minInner) + ' mm inside, too small for a fit-in lip. Switch to a flat lid, thin the wall, or combine boxes.'};
+      }
+      var lgap = joinOn ? 0 : gap;
+      var lids = isGrid ? gridLids(grid, s, t, lgap, lo) : autoLids(cur, s, t, lgap, lo);
+      model.lo = lo; model.skipped = lids.skipped; model.openSkipped = lids.openSkipped;
+      model.lids = lids.meshes.map(function(m, i){ return {mesh:m, name:'Lid ' + (i + 1) + (labels[i] ? ' ' + labels[i] : ''), hue:hues[i]}; });
+    }
+    return model;
+  }
+
+  function planPlates(m){
+    var bedW = parseFloat($('bedW').value), bedD = parseFloat($('bedD').value), sp = parseFloat($('bedSp').value);
+    if(!(sp >= 0)) sp = 4;
+    if(!(bedW > 20) || !(bedD > 20)) return {error:'Enter the print bed width and depth in mm.'};
+    var rot = $('bedRot').checked, items = [];
+    m.boxes.forEach(function(b){ items.push({mesh:b.mesh, name:b.name, kind:'box', hue:b.hue}); });
+    m.lids.forEach(function(l){ items.push({mesh:l.mesh, name:l.name, kind:'lid', hue:l.hue}); });
+    m.keys.forEach(function(k){ items.push({mesh:k.mesh, name:k.name, kind:'key', hue:k.hue}); });
+    items.forEach(function(p){
+      p.bb = meshBounds(p.mesh); p.w = p.bb.x1 - p.bb.x0; p.h = p.bb.y1 - p.bb.y0; p.rot = false;
+      if(rot && p.h > p.w){ var tmp = p.w; p.w = p.h; p.h = tmp; p.rot = true; }
+    });
+    items.sort(function(a, b){ return b.h - a.h || b.w - a.w; });
+    var plates = [], oversize = [];
+    var fits = function(p){ return p.w + 2 * sp <= bedW + 1e-6 && p.h + 2 * sp <= bedD + 1e-6; };
+    var place = function(p, plate, x, y){
+      var bb = p.bb, w0 = bb.x1 - bb.x0;
+      p.px = x; p.py = y;
+      p.placed = xformMesh(p.mesh, function(v){
+        var lx = v[0] - bb.x0, ly = v[1] - bb.y0;
+        return p.rot ? [x + ly, y + (w0 - lx), v[2]] : [x + lx, y + ly, v[2]];
+      });
+      plate.items.push(p);
+    };
+    items.forEach(function(p){
+      if(!fits(p)){
+        if(rot){ var tmp = p.w; p.w = p.h; p.h = tmp; p.rot = !p.rot; }
+        if(!fits(p)){ oversize.push(p); return; }
+      }
+      var done = false, pi, ri;
+      for(pi = 0; pi < plates.length && !done; pi++){
+        var pl = plates[pi];
+        for(ri = 0; ri < pl.rows.length; ri++){
+          var row = pl.rows[ri];
+          if(row.h >= p.h - 1e-6 && row.x + p.w + sp <= bedW + 1e-6){ place(p, pl, row.x, row.y); row.x += p.w + sp; done = true; break; }
+        }
+        if(!done){
+          var last = pl.rows[pl.rows.length - 1], y = last ? last.y + last.h + sp : sp;
+          if(y + p.h + sp <= bedD + 1e-6){
+            var nr = {y:y, h:p.h, x:sp};
+            pl.rows.push(nr); place(p, pl, nr.x, nr.y); nr.x += p.w + sp; done = true;
+          }
+        }
+      }
+      if(!done){
+        var np = {items:[], rows:[{y:sp, h:p.h, x:sp}]};
+        plates.push(np);
+        place(p, np, sp, sp); np.rows[0].x += p.w + sp;
+      }
+    });
+    oversize.forEach(function(p){
+      var np = {items:[], rows:[]};
+      p.over = true;
+      plates.push(np);
+      place(p, np, sp, sp);
+    });
+    return {plates:plates, bedW:bedW, bedD:bedD, sp:sp, oversize:oversize.map(function(p){ return p.name; })};
+  }
+
+  /* the part's outline on the bed: triangles lying on the lowest plane, plus their boundary edges */
+  function footprint(m){
+    var z0 = 1e9, i;
+    m.V.forEach(function(v){ if(v[2] < z0) z0 = v[2]; });
+    var tris = [], cnt = {}, area = 0, cx = 0, cy = 0, q = function(v){ return Math.round(v[0] * 1000) + ',' + Math.round(v[1] * 1000); };
+    m.T.forEach(function(t){
+      var a = m.V[t[0]], b = m.V[t[1]], c = m.V[t[2]];
+      if(a[2] > z0 + 1e-4 || b[2] > z0 + 1e-4 || c[2] > z0 + 1e-4) return;
+      var ar = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
+      if(ar < 1e-9) return;
+      tris.push([a[0], a[1], b[0], b[1], c[0], c[1]]);
+      area += ar; cx += ar * (a[0] + b[0] + c[0]) / 3; cy += ar * (a[1] + b[1] + c[1]) / 3;
+      [[a, b], [b, c], [c, a]].forEach(function(e){
+        var k1 = q(e[0]), k2 = q(e[1]), k = k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
+        if(cnt[k]) cnt[k].n++; else cnt[k] = {n:1, g:[e[0][0], e[0][1], e[1][0], e[1][1]]};
+      });
+    });
+    var edges = [];
+    for(var k in cnt) if(cnt[k].n === 1) edges.push(cnt[k].g);
+    return {tris:tris, edges:edges, area:area, cx:area ? cx / area : 0, cy:area ? cy / area : 0};
+  }
+
+  function renderPlates(m){
+    var host = $('plateHost'), tabs = $('plateTabs'), info = $('plateInfo');
+    var pk = planPlates(m);
+    if(pk.error){ plan = null; host.innerHTML = ''; tabs.innerHTML = ''; info.textContent = pk.error; return; }
+    plan = pk;
+    if(plateSel >= pk.plates.length) plateSel = 0;
+    tabs.innerHTML = pk.plates.map(function(pl, i){
+      return '<button type="button" class="btn chip' + (i === plateSel ? ' primary' : '') + '" data-plate="' + i + '">Plate ' + (i + 1) + '</button>';
+    }).join('');
+    var pl = pk.plates[plateSel], S = 600 / Math.max(pk.bedW, pk.bedD);
+    var svg = '<svg style="overflow:visible" viewBox="0 0 ' + (pk.bedW * S).toFixed(1) + ' ' + (pk.bedD * S).toFixed(1) + '" role="img" aria-label="Print plate ' + (plateSel + 1) + '">';
+    svg += '<rect x="0" y="0" width="' + (pk.bedW * S).toFixed(1) + '" height="' + (pk.bedD * S).toFixed(1) + '" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>';
+    var used = 0;
+    pl.items.forEach(function(p){
+      var fp = footprint(p.placed), fill = p.kind !== 'lid' ? 'hsl(' + p.hue + ' var(--sat) var(--lit))' : 'var(--panel)';
+      var sx = function(x){ return (x * S).toFixed(1); }, sy = function(y){ return ((pk.bedD - y) * S).toFixed(1); };
+      var d = '';
+      fp.tris.forEach(function(t){ d += 'M' + sx(t[0]) + ' ' + sy(t[1]) + 'L' + sx(t[2]) + ' ' + sy(t[3]) + 'L' + sx(t[4]) + ' ' + sy(t[5]) + 'Z'; });
+      var col = p.over ? 'var(--bad)' : 'var(--ink)', sw = p.over ? 3 : 1.5;
+      svg += '<path d="' + d + '" fill="' + fill + '" stroke="' + fill + '" stroke-width="0.6" stroke-linejoin="round"/>';
+      var e = '';
+      fp.edges.forEach(function(g){ e += 'M' + sx(g[0]) + ' ' + sy(g[1]) + 'L' + sx(g[2]) + ' ' + sy(g[3]); });
+      svg += '<path d="' + e + '" fill="none" stroke="' + col + '" stroke-width="' + sw + '"' + (p.kind === 'lid' ? ' stroke-dasharray="6 3"' : '') + ' stroke-linecap="round"/>';
+      used += fp.area;
+      var x = fp.cx * S, y = (pk.bedD - fp.cy) * S;
+      var fs = Math.min(15, p.h * S * 0.3, (p.w * S * 0.92) / (p.name.length * 0.6));
+      if(fs >= 7) svg += '<text class="lbl" font-size="' + fs.toFixed(1) + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '">' + p.name + '</text>';
+    });
+    svg += '</svg>';
+    host.innerHTML = svg;
+    var total = 0, count = 0;
+    pk.plates.forEach(function(q){ q.items.forEach(function(p){ total++; }); });
+    count = pk.plates.length;
+    info.textContent = count + ' plate' + (count > 1 ? 's' : '') + ', ' + total + ' parts on a ' + fmt(pk.bedW) + ' × ' + fmt(pk.bedD) + ' mm bed. Plate ' + (plateSel + 1) + ' is about ' + Math.round(used / (pk.bedW * pk.bedD) * 100) + '% covered. Lids (dashed) print lip up.' +
+      (pk.oversize.length ? ' Too big for the bed: ' + pk.oversize.join(', ') + '. Each sits alone on its own plate (red). Use a bigger bed, smaller boxes, or thinner spacing.' : '');
+  }
+
+  /* minimal WebGL viewer: flat-shaded triangles, drag to orbit, wheel or pinch to zoom */
+  function makeViewer(canvas){
+    var gl = canvas.getContext('webgl', {antialias:true});
+    if(!gl) return null;
+    var VS = 'attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;uniform mat4 uM;varying vec3 vN;varying vec3 vC;void main(){vN=aN;vC=aC;gl_Position=uM*vec4(aP,1.0);}';
+    var FS = 'precision mediump float;varying vec3 vN;varying vec3 vC;void main(){vec3 n=normalize(vN);float l=0.30+0.52*max(dot(n,normalize(vec3(-0.35,-0.55,0.75))),0.0)+0.28*max(dot(n,normalize(vec3(0.6,0.4,0.3))),0.0);gl_FragColor=vec4(vC*l,1.0);}';
+    var mk = function(type, src){ var sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); return sh; };
+    var prog = gl.createProgram();
+    gl.attachShader(prog, mk(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, mk(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+    gl.useProgram(prog);
+    var aP = gl.getAttribLocation(prog, 'aP'), aN = gl.getAttribLocation(prog, 'aN'), aC = gl.getAttribLocation(prog, 'aC');
+    var uM = gl.getUniformLocation(prog, 'uM'), buf = gl.createBuffer(), count = 0;
+    var cam = {yaw:-0.55, pitch:0.85, dist:500, tx:0, ty:0, tz:0}, home = null, pending = false;
+    gl.enable(gl.DEPTH_TEST);
+
+    var mul = function(a, b){
+      var o = new Float32Array(16);
+      for(var c = 0; c < 4; c++) for(var r = 0; r < 4; r++){
+        var sum = 0;
+        for(var k = 0; k < 4; k++) sum += a[k * 4 + r] * b[c * 4 + k];
+        o[c * 4 + r] = sum;
+      }
+      return o;
+    };
+    var persp = function(fovy, asp, n, f){
+      var t = 1 / Math.tan(fovy / 2), o = new Float32Array(16);
+      o[0] = t / asp; o[5] = t; o[10] = (f + n) / (n - f); o[11] = -1; o[14] = 2 * f * n / (n - f);
+      return o;
+    };
+    var look = function(e, c, up){
+      var z = [e[0] - c[0], e[1] - c[1], e[2] - c[2]], zl = Math.hypot(z[0], z[1], z[2]) || 1;
+      z = [z[0] / zl, z[1] / zl, z[2] / zl];
+      var x = [up[1] * z[2] - up[2] * z[1], up[2] * z[0] - up[0] * z[2], up[0] * z[1] - up[1] * z[0]], xl = Math.hypot(x[0], x[1], x[2]) || 1;
+      x = [x[0] / xl, x[1] / xl, x[2] / xl];
+      var y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+      var o = new Float32Array(16);
+      o[0] = x[0]; o[4] = x[1]; o[8] = x[2]; o[1] = y[0]; o[5] = y[1]; o[9] = y[2]; o[2] = z[0]; o[6] = z[1]; o[10] = z[2];
+      o[12] = -(x[0] * e[0] + x[1] * e[1] + x[2] * e[2]);
+      o[13] = -(y[0] * e[0] + y[1] * e[1] + y[2] * e[2]);
+      o[14] = -(z[0] * e[0] + z[1] * e[1] + z[2] * e[2]);
+      o[15] = 1;
+      return o;
+    };
+
+    var draw = function(){
+      pending = false;
+      var dpr = Math.min(2, window.devicePixelRatio || 1);
+      var w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+      if(canvas.width !== w || canvas.height !== h){ canvas.width = w; canvas.height = h; }
+      gl.viewport(0, 0, w, h);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      if(!count) return;
+      var cp = Math.cos(cam.pitch), eye = [cam.tx + cam.dist * cp * Math.sin(cam.yaw), cam.ty - cam.dist * cp * Math.cos(cam.yaw), cam.tz + cam.dist * Math.sin(cam.pitch)];
+      var m = mul(persp(0.7, w / h, cam.dist * 0.05, cam.dist * 12), look(eye, [cam.tx, cam.ty, cam.tz], [0, 0, 1]));
+      gl.uniformMatrix4fv(uM, false, m);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 36, 0);
+      gl.enableVertexAttribArray(aN); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 36, 12);
+      gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 3, gl.FLOAT, false, 36, 24);
+      gl.drawArrays(gl.TRIANGLES, 0, count);
+    };
+    var redraw = function(){ if(!pending){ pending = true; requestAnimationFrame(draw); } };
+
+    var api = {
+      key:'',
+      set:function(list){
+        var n = 0;
+        list.forEach(function(it){ n += it.mesh.T.length; });
+        var data = new Float32Array(n * 27), o = 0;
+        var x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+        list.forEach(function(it){
+          var V = it.mesh.V, c = it.color;
+          it.mesh.T.forEach(function(t){
+            var a = V[t[0]], b = V[t[1]], d = V[t[2]];
+            var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+            var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, nl = Math.hypot(nx, ny, nz) || 1;
+            [a, b, d].forEach(function(p){
+              data[o++] = p[0]; data[o++] = p[1]; data[o++] = p[2];
+              data[o++] = nx / nl; data[o++] = ny / nl; data[o++] = nz / nl;
+              data[o++] = c[0]; data[o++] = c[1]; data[o++] = c[2];
+              if(p[0] < x0) x0 = p[0]; if(p[0] > x1) x1 = p[0];
+              if(p[1] < y0) y0 = p[1]; if(p[1] > y1) y1 = p[1];
+              if(p[2] < z0) z0 = p[2]; if(p[2] > z1) z1 = p[2];
+            });
+          });
+        });
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        count = n * 3;
+        home = {tx:(x0 + x1) / 2, ty:(y0 + y1) / 2, tz:(z0 + z1) / 2, dist:Math.max(x1 - x0, y1 - y0, z1 - z0) * 2.5 + 20};
+        redraw();
+      },
+      fit:function(){ if(home){ cam.tx = home.tx; cam.ty = home.ty; cam.tz = home.tz; cam.dist = home.dist; cam.yaw = -0.55; cam.pitch = 0.85; redraw(); } },
+      zoom:function(k){ cam.dist = Math.max(10, Math.min(5000, cam.dist * k)); redraw(); },
+      redraw:redraw
+    };
+
+    var ptrs = {}, lastPinch = 0;
+    canvas.style.touchAction = 'none';
+    canvas.addEventListener('pointerdown', function(e){
+      ptrs[e.pointerId] = {x:e.clientX, y:e.clientY};
+      try{ canvas.setPointerCapture(e.pointerId); }catch(x){}
+      lastPinch = 0;
+    });
+    canvas.addEventListener('pointermove', function(e){
+      var p = ptrs[e.pointerId];
+      if(!p) return;
+      var ids = Object.keys(ptrs);
+      if(ids.length >= 2){
+        ptrs[e.pointerId] = {x:e.clientX, y:e.clientY};
+        var a = ptrs[ids[0]], b = ptrs[ids[1]], dd = Math.hypot(a.x - b.x, a.y - b.y);
+        if(lastPinch) api.zoom(lastPinch / dd);
+        lastPinch = dd;
+        return;
+      }
+      cam.yaw -= (e.clientX - p.x) * 0.008;
+      cam.pitch = Math.max(0.05, Math.min(1.5, cam.pitch + (e.clientY - p.y) * 0.008));
+      ptrs[e.pointerId] = {x:e.clientX, y:e.clientY};
+      redraw();
+    });
+    var up = function(e){ delete ptrs[e.pointerId]; lastPinch = 0; };
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('wheel', function(e){ e.preventDefault(); api.zoom(Math.exp(e.deltaY * 0.0012)); }, {passive:false});
+    window.addEventListener('resize', redraw);
+    return api;
+  }
+
+  function lidInstalled(mesh, lo, H, lift){
+    var b = meshBounds(mesh), cx = (b.x0 + b.x1) / 2;
+    return xformMesh(mesh, function(v){
+      return lo.lip ? [2 * cx - v[0], v[1], H + lo.lt - v[2] + lift] : [v[0], v[1], v[2] + H + lift];
+    });
+  }
+
+  function renderViewer(m){
+    if(!$('prev3d').open) return;
+    if(!viewer){
+      try{ viewer = makeViewer($('glCanvas')); }catch(e){ viewer = null; }
+      if(!viewer){ $('viewMsg').textContent = '3D preview needs WebGL, which is not available in this view.'; return; }
+    }
+    var mode = $('lidView').value, list = [];
+    m.boxes.forEach(function(b){ list.push({mesh:b.mesh, color:hslRgb(b.hue, 0.5, 0.6)}); });
+    m.keys.forEach(function(k){ list.push({mesh:k.placed, color:[0.95, 0.68, 0.18]}); });
+    if(m.lids.length && mode !== 'hidden'){
+      var lift = mode === 'lifted' ? m.H * 0.5 + 20 : 0;
+      m.lids.forEach(function(l){ list.push({mesh:lidInstalled(l.mesh, m.lo, m.H, lift), color:[0.88, 0.9, 0.94]}); });
+    }
+    viewer.set(list);
+    var key = m.dom.W + 'x' + m.dom.H + 'x' + m.H + mode;
+    if(viewer.key !== key){ viewer.key = key; viewer.fit(); }
+    $('viewMsg').textContent = 'Drag to rotate, scroll or pinch to zoom. Colors match the layout.';
+  }
+
+  function modelSig(){
+    var parts = [appMode, $('lidView').value];
+    Array.prototype.forEach.call(document.querySelectorAll('[data-noregen] input, [data-noregen] select'), function(el){
+      parts.push(el.type === 'checkbox' ? el.checked : el.value);
+    });
+    if(appMode === 'grid') parts.push(grid ? JSON.stringify([grid.W, grid.D, grid.s, grid.unit, grid.boxes]) : 'x');
+    else parts.push(cur ? JSON.stringify([cur.W, cur.H, cur.unit, cur.all.map(function(b){ return [b.x, b.y, b.w, b.h, b.label || '']; })]) : 'x');
+    return parts.join('|');
+  }
+
+  function refreshPreview(force){
+    var open1 = $('prevPlates').open, open2 = $('prev3d').open;
+    if(!open1 && !open2) return;
+    var sig = modelSig();
+    if(!force && sig === lastSig) return;
+    lastSig = sig;
+    var m;
+    try{ m = buildModel(); }catch(e){ m = {error:'Could not build the model: ' + e.message}; }
+    if(m.error){
+      plan = null;
+      $('plateHost').innerHTML = ''; $('plateTabs').innerHTML = ''; $('plateInfo').textContent = m.error;
+      $('viewMsg').textContent = m.error;
+      if(viewer) viewer.set([]);
+      return;
+    }
+    if(open1) renderPlates(m);
+    if(open2) renderViewer(m);
+  }
+
+  function schedulePreview(force){
+    clearTimeout(prevTimer);
+    prevTimer = setTimeout(function(){ refreshPreview(force === true); }, 300);
+  }
+
+  function exportFiles(){
+    var msg = $('expMsg');
+    var m = buildModel();
+    if(m.error){ msg.textContent = m.error; return; }
+    if(!dlApi){ msg.textContent = 'Saving files is not available in this view. Open the page in claude.ai to export.'; return; }
+    var files = [], layoutNote = '';
+    if($('arr').value === 'plates'){
+      var pk = planPlates(m);
+      if(pk.error){ msg.textContent = pk.error; return; }
+      pk.plates.forEach(function(pl, i){
+        var meshes = pl.items.map(function(p){ return p.placed; });
+        var names = pl.items.map(function(p){ return p.name; });
+        files.push({name:'plate-' + (i + 1) + '.stl', data:buildSTL(meshes)});
+        files.push({name:'plate-' + (i + 1) + '.3mf', data:build3MF(meshes, names)});
+      });
+      layoutNote = pk.plates.length + ' print plate' + (pk.plates.length > 1 ? 's' : '') + ' for a ' + fmt(pk.bedW) + ' × ' + fmt(pk.bedD) + ' mm bed.' +
+        (pk.oversize.length ? ' Warning: ' + pk.oversize.join(', ') + ' will not fit that bed.' : '');
+    } else if(m.lids.length || m.keys.length){
+      var grp = function(tag, list, mk){
+        files.push({name:'drawer-organizer-' + tag + '.stl', data:buildSTL(list.map(mk))});
+        files.push({name:'drawer-organizer-' + tag + '.3mf', data:build3MF(list.map(mk), list.map(function(x){ return x.name; }))});
+      };
+      grp('boxes', m.boxes, function(b){ return b.mesh; });
+      if(m.lids.length) grp('lids', m.lids, function(l){ return l.mesh; });
+      if(m.keys.length) grp('keys', m.keys, function(k){ return k.placed; });
+      layoutNote = 'Boxes' + (m.lids.length ? ', lids' : '') + (m.keys.length ? ' and keys' : '') + ' sit at their drawer positions in separate files.';
+    } else {
+      files.push({name:'drawer-organizer.stl', data:buildSTL(m.boxes.map(function(b){ return b.mesh; }))});
+      files.push({name:'drawer-organizer.3mf', data:build3MF(m.boxes.map(function(b){ return b.mesh; }), m.boxes.map(function(b){ return b.name; }))});
+      layoutNote = 'Boxes sit at their drawer positions.';
+    }
+    var zip = zipStore(files), n = m.boxes.length;
+    var info = (m.joinOn ? 'One tray' : n + ' boxes') + (m.lids.length ? ' and ' + m.lids.length + ' lids' : '') + ', ' + fmt(m.dom.W * m.s) + ' × ' + fmt(m.dom.H * m.s) + ' mm footprint (scale ×' + fmt(m.s) + (m.manual > 0 ? '' : ', ' + m.us.label + ' to mm') + '). Smallest inside: ' + fmt(m.minInner) + ' mm. ' + layoutNote;
+    if(m.skipped) info += ' ' + m.skipped + ' label' + (m.skipped > 1 ? 's were' : ' was') + ' too long or too small to print and left off.';
+    if(m.joinOn){
+      info += ' One-piece tray with ' + m.sectionCount + ' sections: the dividers are a single ' + fmt(m.t) + ' mm wall.' + (m.lids.length ? ' Lids sit a little loose over the shared dividers.' : '');
+    } else if(m.keyOn){
+      info += m.pinCount
+        ? ' ' + m.pinCount + ' hidden snap pin' + (m.pinCount > 1 ? 's' : '') + (m.plugMode === 'fill' ? ': hole fillers only, ' + m.pinCount * 2 + ' plugs to close the holes when a box is used alone. Press each one in from inside the box.' : ' (a pin plug and a socket plug each): press one plug into its hole from inside each box, so they meet and click in the middle of the wall. Each head has a tapered underside, so a thumbnail or a small screwdriver slides under the rim to pry the plug out.' + (m.plugMode === 'both' ? ' Also ' + m.pinCount * 2 + ' fillers (blue) to close the holes when a box is used alone.' : ''))
+        : ' No shared wall is long enough for a pin.';
+    }
+    if(m.filClamped) info += ' Rim fillet limited to ' + fmt(m.filMax) + ' mm (half the wall or half the height above the floor).';
+    if(m.openSkipped) info += ' ' + m.openSkipped + ' lid' + (m.openSkipped > 1 ? 's are' : ' is') + ' too small for the finger opening, so ' + (m.openSkipped > 1 ? 'they have' : 'it has') + ' none.';
+    if(m.lo && m.lo.lip) info += ' Lids print lip up; flip them to install.';
+    dlApi.save({filename:'drawer-organizer.zip', data:new Blob([zip])}).then(function(){
+      msg.textContent = 'Saved drawer-organizer.zip (' + files.length + ' files). ' + info;
+    }, function(err){
+      msg.textContent = (err && err.code === 'declined') ? 'Save canceled.' : 'Could not save the file (' + ((err && err.code) || 'error') + ').';
+    });
+  }
+
+  function setupPreview(){
+    $('plateTabs').addEventListener('click', function(e){
+      var b = e.target.closest ? e.target.closest('[data-plate]') : null;
+      if(!b) return;
+      plateSel = parseInt(b.getAttribute('data-plate'), 10);
+      refreshPreview(true);
+    });
+    $('prevPlates').addEventListener('toggle', function(){ refreshPreview(true); });
+    $('prev3d').addEventListener('toggle', function(){ refreshPreview(true); });
+    $('lidView').addEventListener('change', function(){ refreshPreview(true); });
+    $('viewReset').addEventListener('click', function(){ if(viewer) viewer.fit(); });
+    $('viewIn').addEventListener('click', function(){ if(viewer) viewer.zoom(0.8); });
+    $('viewOut').addEventListener('click', function(){ if(viewer) viewer.zoom(1.25); });
+    var fsList = Array.prototype.slice.call(document.querySelectorAll('[data-noregen]'));
+    var fs = {addEventListener:function(t, f){ fsList.forEach(function(n){ n.addEventListener(t, f); }); }};
+    fs.addEventListener('input', function(){ schedulePreview(); });
+    fs.addEventListener('change', function(e){
+      if(e.target.id === 'bedPreset' && e.target.value){
+        var wh = e.target.value.split('x');
+        $('bedW').value = wh[0]; $('bedD').value = wh[1];
+      }
+      schedulePreview();
+    });
+  }
+
+  /* ---------- grid designer ---------- */
+  var appMode = 'auto', grid = null, gUndoStack = [], painting = false, paintVal = true, lastPaint = -1;
+
+  function gcd(a, b){ return b ? gcd(b, a % b) : a; }
+
+  function exactSizes(W, D){
+    var Wi = Math.round(W * 100), Di = Math.round(D * 100);
+    if(Math.abs(Wi - W * 100) > 1e-6 || Math.abs(Di - D * 100) > 1e-6 || Wi < 1 || Di < 1) return [];
+    var g = gcd(Wi, Di), out = [];
+    for(var k = 1; k <= 60; k++){
+      var sz = g / 100 / k;
+      if(sz < Math.min(W, D) / 40) break;
+      if(Math.abs(sz * 20 - Math.round(sz * 20)) < 1e-6) out.push(+sz.toFixed(4));
+    }
+    return out.slice(0, 8);
+  }
+
+  function hueOf(id){ return Math.round((id * 137.5) % 360); }
+
+  function gridChange(){
+    var W = parseFloat($('dw').value), D = parseFloat($('dd').value), s = parseFloat($('gs').value);
+    var unit = $('du').value.trim() || 'units';
+    $('gsChips').innerHTML = '';
+    if(!(W > 0) || !(D > 0) || !(s > 0)){ grid = null; showError('Enter a width, depth and square size above zero.'); return; }
+    var n = Math.floor(W / s + 1e-6), m = Math.floor(D / s + 1e-6);
+    if(n < 1 || m < 1){ grid = null; showError('The square is bigger than the area. Use a smaller square size.'); return; }
+    if(n * m > 4000){ grid = null; showError('That makes ' + (n * m) + ' squares. Use a larger square size (limit 4000).'); return; }
+    var same = grid && grid.n === n && grid.m === m && Math.abs(grid.s - s) < 1e-9 && grid.W === W && grid.D === D;
+    if(!same){
+      var owner = [];
+      for(var i = 0; i < n * m; i++) owner.push(0);
+      grid = {W:W, D:D, s:s, n:n, m:m, unit:unit, owner:owner, boxes:{}, nextId:1, selCells:{}, selBox:0};
+      gUndoStack = [];
+    } else grid.unit = unit;
+    $('msg').innerHTML = '';
+    var chips = exactSizes(W, D);
+    $('gsChips').innerHTML = chips.map(function(c){
+      return '<button type="button" class="btn chip" data-gs="' + c + '">' + c + '</button>';
+    }).join('');
+    var lw = W - n * s, lh = D - m * s;
+    $('gridInfo').textContent = n + ' × ' + m + ' squares of ' + fmt(s) + ' ' + unit + '.' +
+      ((lw > 1e-6 || lh > 1e-6) ? ' Unused margin: ' + fmt(lw) + ' wide, ' + fmt(lh) + ' deep.' : ' The squares fill the area exactly.') +
+      (chips.length ? ' Exact fits:' : ' No whole-number square fits this area exactly.');
+    drawGrid();
+  }
+
+  function drawGrid(){
+    var g = grid;
+    var S = 600 / Math.max(g.W, g.D), vw = g.W * S, vh = g.D * S, cs = g.s * S, n = g.n, m = g.m;
+    var svg = '<svg class="' + ($('gPaint').checked ? 'paint' : '') + '" viewBox="0 0 ' + vw.toFixed(1) + ' ' + vh.toFixed(1) + '" role="group" aria-label="Square grid. Select squares to make boxes.">';
+    svg += '<defs><pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
+           '<line x1="0" y1="0" x2="0" y2="10" stroke="var(--hatch)" stroke-width="3"/></pattern></defs>';
+    svg += '<rect x="0" y="0" width="' + vw.toFixed(1) + '" height="' + vh.toFixed(1) + '" fill="url(#hatch)" stroke="var(--ink)" stroke-width="2"/>';
+    var edges = {}, idx;
+    for(idx = 0; idx < n * m; idx++){
+      var c = idx % n, r = Math.floor(idx / n), x = c * cs, y = r * cs, own = g.owner[idx];
+      var cls = 'cell' + (own ? ' own' : '') + (g.selCells[idx] ? ' sel' : '');
+      svg += '<rect class="' + cls + '"' + (own ? ' style="--h:' + hueOf(own) + '"' : '') + ' x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + cs.toFixed(1) + '" height="' + cs.toFixed(1) + '"/>';
+      if(own){
+        var d = '';
+        if(c === 0 || g.owner[idx - 1] !== own) d += 'M' + x.toFixed(1) + ' ' + y.toFixed(1) + 'L' + x.toFixed(1) + ' ' + (y + cs).toFixed(1);
+        if(c === n - 1 || g.owner[idx + 1] !== own) d += 'M' + (x + cs).toFixed(1) + ' ' + y.toFixed(1) + 'L' + (x + cs).toFixed(1) + ' ' + (y + cs).toFixed(1);
+        if(r === 0 || g.owner[idx - n] !== own) d += 'M' + x.toFixed(1) + ' ' + y.toFixed(1) + 'L' + (x + cs).toFixed(1) + ' ' + y.toFixed(1);
+        if(r === m - 1 || g.owner[idx + n] !== own) d += 'M' + x.toFixed(1) + ' ' + (y + cs).toFixed(1) + 'L' + (x + cs).toFixed(1) + ' ' + (y + cs).toFixed(1);
+        edges[own] = (edges[own] || '') + d;
+      }
+    }
+    Object.keys(edges).forEach(function(id){
+      if(+id !== g.selBox) svg += '<path class="edge" d="' + edges[id] + '"/>';
+    });
+    if(g.selBox && edges[g.selBox]) svg += '<path class="edge on" d="' + edges[g.selBox] + '"/>';
+
+    var ids = Object.keys(g.boxes).map(Number).sort(function(p, q){ return p - q; });
+    var rowsHtml = '', usedCells = 0;
+    ids.forEach(function(id){
+      var st = boxStats(g, id);
+      usedCells += st.n;
+      var sizeTxt = fmt(st.bw * g.s) + '×' + fmt(st.bh * g.s);
+      var lx, ly;
+      if(st.rect){
+        lx = (st.c0 + st.bw / 2) * cs; ly = (st.r0 + st.bh / 2) * cs;
+      } else {
+        var mx = 0, my = 0;
+        g.boxes[id].cells.forEach(function(i){ mx += i % n + 0.5; my += Math.floor(i / n) + 0.5; });
+        mx /= st.n; my /= st.n;
+        var bestD = Infinity;
+        g.boxes[id].cells.forEach(function(i){
+          var cx = i % n + 0.5, cy = Math.floor(i / n) + 0.5, dd = (cx - mx) * (cx - mx) + (cy - my) * (cy - my);
+          if(dd < bestD){ bestD = dd; lx = cx * cs; ly = cy * cs; }
+        });
+      }
+      var label = g.boxes[id].label || (st.rect ? sizeTxt : '#' + id);
+      var fs = Math.min(22, cs * 0.6, (st.rect ? st.bw * cs : cs) * 0.9 / (label.length * 0.62));
+      if(fs >= 10) svg += '<text class="lbl" font-size="' + fs.toFixed(1) + '" x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '">' + label + '</text>';
+      rowsHtml += '<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px;background:hsl(' + hueOf(id) + ' var(--sat) var(--lit));border:1px solid var(--ink)"></span>#' + id + ' · ' + sizeTxt + (g.boxes[id].label ? ' · ' + g.boxes[id].label : '') + '</td><td>' + (st.rect ? 'Rectangle' : 'Custom shape') + '</td><td class="n">' + st.n + '</td></tr>';
+    });
+    svg += '</svg>';
+    $('svgHost').innerHTML = svg;
+    $('cap').textContent = fmt(g.W) + ' × ' + fmt(g.D) + ' ' + g.unit + '  (width × depth). Squares are ' + fmt(g.s) + ' ' + g.unit + '. Hatched area is unused.';
+
+    var total = g.W * g.D, used = usedCells * g.s * g.s;
+    $('tCov').textContent = (used / total * 100).toFixed(1) + '%';
+    $('tBox').textContent = String(ids.length);
+    $('tWaste').textContent = fmt(total - used);
+    $('tWasteU').textContent = 'Unused sq ' + g.unit;
+    $('rows').innerHTML = rowsHtml || '<tr><td colspan="3">No boxes yet. Select squares and make a box.</td></tr>';
+
+    var json = {drawer:{width:g.W, depth:g.D, unit:g.unit}, square:g.s, grid:{cols:n, rows:m}, boxes:ids.map(function(id){
+      var st = boxStats(g, id);
+      return {id:id, label:g.boxes[id].label || '', shape:st.rect ? 'rectangle' : 'custom', squares:g.boxes[id].cells.map(function(i){ return [i % n, Math.floor(i / n)]; })};
+    })};
+    lastLayout = JSON.stringify(json);
+    $('jsonOut').value = JSON.stringify(json, null, 1);
+    updateGridTools();
+    schedulePreview();
+  }
+
+  function selCellList(){
+    return Object.keys(grid.selCells).map(Number).sort(function(p, q){ return p - q; });
+  }
+
+  function cellsProblem(list){
+    var g = grid, set = {};
+    list.forEach(function(i){ set[i] = true; });
+    var seen = {}, stack = [list[0]], count = 0;
+    seen[list[0]] = true;
+    while(stack.length){
+      var i = stack.pop(); count++;
+      var c = i % g.n, r = Math.floor(i / g.n), nb = [];
+      if(c > 0) nb.push(i - 1);
+      if(c < g.n - 1) nb.push(i + 1);
+      if(r > 0) nb.push(i - g.n);
+      if(r < g.m - 1) nb.push(i + g.n);
+      nb.forEach(function(j){ if(set[j] && !seen[j]){ seen[j] = true; stack.push(j); } });
+    }
+    if(count !== list.length) return 'Squares must touch along their sides to form one box.';
+    for(var k = 0; k < list.length; k++){
+      var cc = list[k] % g.n, rr = Math.floor(list[k] / g.n);
+      var a = set[list[k]], right = cc < g.n - 1 && set[list[k] + 1], down = rr < g.m - 1 && set[list[k] + g.n];
+      var diag = cc < g.n - 1 && rr < g.m - 1 && set[list[k] + g.n + 1];
+      var anti = cc > 0 && rr < g.m - 1 && set[list[k] + g.n - 1];
+      if(a && diag && !right && !down) return 'Two squares touch only at a corner. Add the square between them or drop one.';
+      if(a && anti && !down && !set[list[k] - 1]) return 'Two squares touch only at a corner. Add the square between them or drop one.';
+    }
+    return '';
+  }
+
+  function updateGridTools(){
+    var list = selCellList(), msg, ok = false;
+    if(grid.selBox){
+      msg = 'Box #' + grid.selBox + ' selected (' + grid.boxes[grid.selBox].cells.length + ' squares). Delete it to reuse its squares.';
+    } else if(!list.length){
+      msg = 'Tap or drag squares to select them, then make a box from them. Tap a colored box to select it.';
+    } else {
+      var prob = cellsProblem(list);
+      ok = !prob;
+      msg = prob || (list.length + ' square' + (list.length > 1 ? 's' : '') + ' selected. Ready to make a box.');
+    }
+    $('gMake').disabled = !ok;
+    $('gDel').disabled = !grid.selBox;
+    $('gClearSel').disabled = !(list.length || grid.selBox);
+    $('gUndo').disabled = !gUndoStack.length;
+    $('lblSet').disabled = !grid.selBox;
+    $('gMsg').textContent = msg;
+  }
+
+  function gPush(){
+    gUndoStack.push(JSON.stringify({owner:grid.owner, boxes:grid.boxes, nextId:grid.nextId}));
+  }
+
+  function cellAt(e){
+    var svg = $('svgHost').querySelector('svg');
+    if(!svg || !grid) return -1;
+    var r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+    var sc = Math.min(r.width / vb.width, r.height / vb.height);
+    var ox = (r.width - vb.width * sc) / 2, oy = (r.height - vb.height * sc) / 2;
+    var vx = (e.clientX - r.left - ox) / sc, vy = (e.clientY - r.top - oy) / sc;
+    var cs = grid.s * 600 / Math.max(grid.W, grid.D);
+    if(vx < 0 || vy < 0) return -1;
+    var c = Math.floor(vx / cs), rr = Math.floor(vy / cs);
+    if(c >= grid.n || rr >= grid.m) return -1;
+    return rr * grid.n + c;
+  }
+
+  function gridTap(i){
+    if(i < 0) return false;
+    var own = grid.owner[i];
+    if(own){
+      grid.selBox = grid.selBox === own ? 0 : own;
+      grid.selCells = {};
+      painting = false;
+      drawGrid();
+      return false;
+    }
+    grid.selBox = 0;
+    paintVal = !grid.selCells[i];
+    if(paintVal) grid.selCells[i] = true; else delete grid.selCells[i];
+    drawGrid();
+    return true;
+  }
+
+  function setMode(mode){
+    appMode = mode;
+    var isGrid = mode === 'grid';
+    $('fsReq').hidden = isGrid; $('fsFill').hidden = isGrid; $('shuffle').hidden = isGrid;
+    $('gridCtl').hidden = !isGrid; $('gridTools').hidden = !isGrid; $('autoTools').hidden = isGrid;
+    $('modeAuto').classList.toggle('primary', !isGrid); $('modeGrid').classList.toggle('primary', isGrid);
+    $('modeAuto').setAttribute('aria-pressed', String(!isGrid)); $('modeGrid').setAttribute('aria-pressed', String(isGrid));
+    $('th1').textContent = 'Box'; $('th2').textContent = isGrid ? 'Shape' : 'Source'; $('th3').textContent = isGrid ? 'Squares' : 'Count';
+    $('msg').innerHTML = '';
+    $('expMsg').textContent = 'Downloads as one .zip holding the .stl and the .3mf. The .3mf keeps each box as its own part.';
+    if(isGrid) gridChange();
+    else if(cur) draw();
+    else run();
+  }
+
+  function setupGrid(){
+    $('gPaint').checked = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
+    $('modeAuto').addEventListener('click', function(){ if(appMode !== 'auto') setMode('auto'); });
+    $('modeGrid').addEventListener('click', function(){ if(appMode !== 'grid') setMode('grid'); });
+    $('gsChips').addEventListener('click', function(e){
+      var b = e.target.closest ? e.target.closest('[data-gs]') : null;
+      if(!b) return;
+      $('gs').value = b.getAttribute('data-gs');
+      gridChange();
+    });
+    var host = $('svgHost');
+    host.addEventListener('pointerdown', function(e){
+      if(appMode !== 'grid' || !grid || !$('gPaint').checked) return;
+      var i = cellAt(e);
+      if(i < 0) return;
+      if(gridTap(i)){
+        painting = true; lastPaint = i;
+        try{ host.setPointerCapture(e.pointerId); }catch(x){}
+      }
+    });
+    host.addEventListener('pointermove', function(e){
+      if(!painting || appMode !== 'grid' || !grid) return;
+      var i = cellAt(e);
+      if(i < 0 || i === lastPaint || grid.owner[i]) return;
+      lastPaint = i;
+      if(paintVal) grid.selCells[i] = true; else delete grid.selCells[i];
+      drawGrid();
+    });
+    var stop = function(){ painting = false; };
+    host.addEventListener('pointerup', stop);
+    host.addEventListener('pointercancel', stop);
+    host.addEventListener('click', function(e){
+      if(appMode !== 'grid' || !grid || $('gPaint').checked) return;
+      gridTap(cellAt(e));
+    });
+    $('gMake').addEventListener('click', function(){
+      var list = selCellList();
+      if(!list.length || cellsProblem(list)) return;
+      gPush();
+      var id = grid.nextId++;
+      grid.boxes[id] = {cells:list};
+      list.forEach(function(i){ grid.owner[i] = id; });
+      grid.selCells = {};
+      drawGrid();
+    });
+    $('gDel').addEventListener('click', function(){
+      var id = grid.selBox;
+      if(!id) return;
+      gPush();
+      grid.boxes[id].cells.forEach(function(i){ grid.owner[i] = 0; });
+      delete grid.boxes[id];
+      grid.selBox = 0;
+      drawGrid();
+    });
+    $('gFill').addEventListener('click', function(){
+      gPush();
+      for(var i = 0; i < grid.owner.length; i++){
+        if(!grid.owner[i]){
+          var id = grid.nextId++;
+          grid.boxes[id] = {cells:[i]};
+          grid.owner[i] = id;
+        }
+      }
+      grid.selCells = {}; grid.selBox = 0;
+      drawGrid();
+    });
+    $('gClearSel').addEventListener('click', function(){ grid.selCells = {}; grid.selBox = 0; drawGrid(); });
+    $('gUndo').addEventListener('click', function(){
+      if(!gUndoStack.length) return;
+      var snap = JSON.parse(gUndoStack.pop());
+      grid.owner = snap.owner; grid.boxes = snap.boxes; grid.nextId = snap.nextId;
+      grid.selCells = {}; grid.selBox = 0;
+      drawGrid();
+    });
+    $('gReset').addEventListener('click', function(){
+      gPush();
+      for(var i = 0; i < grid.owner.length; i++) grid.owner[i] = 0;
+      grid.boxes = {}; grid.selCells = {}; grid.selBox = 0;
+      drawGrid();
+    });
+  }
+
+  function plainDownloads(){
+    return {save:function(o){
+      return new Promise(function(resolve){
+        var url = URL.createObjectURL(o.data), a = document.createElement('a');
+        a.href = url; a.download = o.filename; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+        resolve();
+      });
+    }};
+  }
+
+  function setupTabs(){
+    var btns = Array.prototype.slice.call(document.querySelectorAll('.tabs [data-tab]'));
+    function pick(n){
+      btns.forEach(function(b){
+        var on = b.getAttribute('data-tab') === String(n);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+        $('tab' + b.getAttribute('data-tab')).hidden = !on;
+      });
+    }
+    btns.forEach(function(b){
+      b.addEventListener('click', function(){ pick(b.getAttribute('data-tab')); });
+      b.addEventListener('keydown', function(e){
+        var i = btns.indexOf(b), j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : -1;
+        if(j < 0 || j >= btns.length) return;
+        e.preventDefault(); btns[j].focus(); btns[j].click();
+      });
+    });
+  }
+
+  function setupExport(){
+    $('bExport').addEventListener('click', exportFiles);
+    setupTabs();
+    if(!(window.claude && window.claude.use)){
+      dlApi = plainDownloads(); $('bExport').disabled = false;
+      return;
+    }
+    try{
+      if(window.claude && window.claude.use){
+        window.claude.use('downloads').then(function(api){
+          if(api){ dlApi = api; $('bExport').disabled = false; }
+          else { dlApi = plainDownloads(); $('bExport').disabled = false; }
+        }, function(){
+          dlApi = plainDownloads(); $('bExport').disabled = false;
+        });
+      } else {
+        $('expMsg').textContent = 'Saving files is not available in this view. Open the page in claude.ai to export.';
+      }
+    }catch(e){
+      $('expMsg').textContent = 'Saving files is not available in this view.';
+    }
+  }
+
+  /* ---------- required rows UI ---------- */
+  function renderRows(){
+    $('reqList').innerHTML = reqs.map(function(r, i){
+      var hue = HUES[i % HUES.length];
+      return '<div class="req-row">' +
+        '<span class="sw" style="--h:' + hue + '"></span>' +
+        '<label class="sr" for="rw' + i + '">Width of box ' + (i + 1) + '</label>' +
+        '<input id="rw' + i + '" data-f="w" type="number" inputmode="decimal" step="any" min="0" value="' + r.w + '">' +
+        '<span class="x">×</span>' +
+        '<label class="sr" for="rh' + i + '">Length of box ' + (i + 1) + '</label>' +
+        '<input id="rh' + i + '" data-f="h" type="number" inputmode="decimal" step="any" min="0" value="' + r.h + '">' +
+        '<span class="x">qty</span>' +
+        '<label class="sr" for="rq' + i + '">Quantity of box ' + (i + 1) + '</label>' +
+        '<input id="rq' + i + '" data-f="q" type="number" inputmode="numeric" step="1" min="1" value="' + r.q + '">' +
+        '<button type="button" class="icon-btn" data-rm="' + i + '" aria-label="Remove box ' + (i + 1) + '">✕</button>' +
+        '</div>';
+    }).join('');
+  }
+
+  function schedule(){
+    clearTimeout(timer);
+    timer = setTimeout(run, 120);
+  }
+
+  $('addReq').addEventListener('click', function(){
+    readRows();
+    reqs.push({w:'3', h:'3', q:'1'});
+    renderRows();
+    run();
+  });
+  $('reqList').addEventListener('click', function(e){
+    var btn = e.target.closest('[data-rm]');
+    if(!btn) return;
+    readRows();
+    reqs.splice(parseInt(btn.getAttribute('data-rm'), 10), 1);
+    renderRows();
+    run();
+  });
+  var regen = function(e){
+    if(e.target.closest && e.target.closest('[data-noregen]')) return;
+    if(appMode === 'grid'){
+      if(e.target.id === 'gPaint'){ if(grid) drawGrid(); return; }
+      if(e.target.id === 'dw' || e.target.id === 'dd' || e.target.id === 'du' || e.target.id === 'gs') gridChange();
+      return;
+    }
+    schedule();
+  };
+  document.querySelector('.controls').addEventListener('input', regen);
+  document.querySelector('.controls').addEventListener('change', regen);
+  $('shuffle').addEventListener('click', function(){ seed++; run(); });
+  $('copy').addEventListener('click', function(){
+    if(!lastLayout) return;
+    var btn = $('copy');
+    var fallback = function(){ $('jsonBox').open = true; $('jsonOut').select(); btn.textContent = 'Select and copy below'; };
+    try{
+      navigator.clipboard.writeText(lastLayout).then(function(){
+        btn.textContent = 'Copied';
+        setTimeout(function(){ btn.textContent = 'Copy layout JSON'; }, 1600);
+      }, fallback);
+    }catch(err){ fallback(); }
+  });
+
+  setupTools();
+  setupExport();
+  setupGrid();
+  setupLabels();
+  setupPreview();
+  renderRows();
+  run();
+})();
+</script>
+</body>
+</html>
